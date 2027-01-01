@@ -47,6 +47,10 @@ button, input {
   font-family: inherit;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .view {
   display: none;
 }
@@ -1097,6 +1101,7 @@ button, input {
   padding: 8px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   z-index: 14;
   min-height: 0;
+  touch-action: manipulation;
   box-shadow: 0 -6px 22px rgba(35, 32, 27, 0.06);
   transition: background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }

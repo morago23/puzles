@@ -721,7 +721,13 @@ async function startGame(puzzle, diffKey, savedGame = null) {
 
 function resumeSavedGame() {
   const active = getValidSavedGame();
-  if (!active) return;
+  if (!active) {
+    renderResumeBanner();
+    if (state.selectedPuzzle) {
+      startGame(state.selectedPuzzle, state.activeDiffKey);
+    }
+    return;
+  }
   startGame(active.puzzle, active.saved.diffKey, active.saved);
 }
 
@@ -1107,7 +1113,14 @@ async function init() {
     savePrefs({ allowRotation: state.allowRotation });
   });
   btnResumeSetup?.addEventListener('click', () => {
-    resumeSavedGame();
+    const active = getValidSavedGame();
+    if (active && state.selectedPuzzle && active.saved.puzzleId === state.selectedPuzzle.id) {
+      startGame(active.puzzle, active.saved.diffKey, active.saved);
+    } else if (state.selectedPuzzle) {
+      startGame(state.selectedPuzzle, state.activeDiffKey);
+    } else {
+      resumeSavedGame();
+    }
   });
   btnStartPuzzle.addEventListener('click', () => {
     if (state.selectedPuzzle) {
@@ -1139,19 +1152,19 @@ async function init() {
     },
     { passive: false }
   );
-  puzzleCanvas.addEventListener('dblclick', (e) => e.preventDefault());
+  viewGame.addEventListener('dblclick', (e) => e.preventDefault());
 
-  // En iPadOS Safari, dblclick no detiene el zoom nativo por doble toque:
-  // bloqueamos touchend cuando dos toques ocurren en menos de 350 ms dentro del juego.
+  // En iPadOS Safari, dblclick y touch-action no detienen del todo el zoom nativo por doble toque
+  // en la zona del tablero ni en la bandeja de piezas: bloqueamos el segundo touchend (< 350 ms)
+  // incluyendo las piezas de la bandeja (las piezas usan pointer events, no click).
   let lastTouchEnd = 0;
   viewGame.addEventListener(
     'touchend',
     (e) => {
       const now = Date.now();
-      if (now - lastTouchEnd < 350 && e.touches.length === 0) {
-        if (!e.target.closest('button, input, .tray-piece')) {
-          e.preventDefault();
-        }
+      const isControl = Boolean(e.target.closest('button, input'));
+      if (now - lastTouchEnd < 350 && e.touches.length === 0 && !isControl) {
+        e.preventDefault();
       }
       lastTouchEnd = now;
     },
