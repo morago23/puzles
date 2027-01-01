@@ -47,6 +47,20 @@
     </header>
 
     <main class="gallery-main">
+      <!-- Banner para retomar partida en curso -->
+      <div id="resume-banner" class="resume-banner" hidden>
+        <img id="resume-thumb" class="resume-thumb" alt="Vista previa de partida guardada" />
+        <div class="resume-text">
+          <span class="resume-eyebrow">⏳ Partida en curso</span>
+          <strong id="resume-title">Puzzle</strong>
+          <span id="resume-meta">4×4 · 0 / 16 piezas · 00:00</span>
+        </div>
+        <div class="resume-actions">
+          <button id="btn-resume-play" class="btn btn-primary btn-sm" type="button">Continuar</button>
+          <button id="btn-resume-discard" class="icon-pill icon-pill-sm" type="button" title="Descartar partida guardada" aria-label="Descartar partida guardada">✕</button>
+        </div>
+      </div>
+
       <!-- Zona rápida para añadir foto -->
       <div id="drop-banner" class="drop-banner" role="button" tabindex="0" aria-label="Subir o arrastrar una imagen">
         <div class="drop-banner-icon">
@@ -79,6 +93,7 @@
             <line x1="16.5" y1="16.5" x2="21" y2="21"/>
           </svg>
           <input id="search-input" type="search" placeholder="Buscar puzzles por nombre o categoría…" aria-label="Buscar puzzles" />
+          <button id="btn-search-clear" class="search-clear" type="button" aria-label="Limpiar búsqueda" hidden>✕</button>
         </div>
       </div>
 
@@ -148,9 +163,14 @@
             </div>
           </div>
 
-          <button id="btn-start-puzzle" class="btn btn-primary btn-lg btn-block">
-            ¡Empezar puzzle!
-          </button>
+          <div class="setup-actions">
+            <button id="btn-resume-setup" class="btn btn-primary btn-lg btn-block" type="button" hidden>
+              Continuar partida
+            </button>
+            <button id="btn-start-puzzle" class="btn btn-primary btn-lg btn-block" type="button">
+              ¡Empezar puzzle!
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -258,6 +278,7 @@
       <div class="victory-trophy" aria-hidden="true">🎉</div>
       <h2>¡Puzzle completado!</h2>
       <p id="victory-subtitle" class="victory-sub">Has terminado en un tiempo genial</p>
+      <div id="victory-best" class="victory-best" hidden></div>
       <div class="victory-stats">
         <div class="v-stat">
           <span class="v-stat-label">Tiempo</span>
@@ -277,6 +298,15 @@
         <button id="btn-victory-replay" class="btn btn-secondary">Repetir</button>
         <button id="btn-victory-gallery" class="btn btn-ghost">Elegir otra imagen</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ========== MODAL: CONFIRMACIÓN ========== -->
+  <div id="modal-confirm" class="modal-backdrop" hidden>
+    <div class="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+      <h3 id="confirm-title">¿Confirmar?</h3>
+      <p id="confirm-desc"></p>
+      <div id="confirm-actions" class="confirm-actions"></div>
     </div>
   </div>
 

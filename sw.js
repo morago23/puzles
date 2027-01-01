@@ -1,4 +1,4 @@
-const APP_CACHE = 'puzzlearte-app-v3';
+const APP_CACHE = 'puzzlearte-app-v4';
 const REMOTE_CACHE = 'puzzlearte-remote-v2';
 const MAX_REMOTE_ENTRIES = 120;
 
@@ -75,21 +75,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Archivos locales de la app: caché primero, con actualización en segundo plano
+  // Archivos locales de la app: red primero para recibir actualizaciones al instante,
+  // con respaldo en caché cuando no hay conexión.
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(APP_CACHE).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => cached);
-        return cached || networkFetch;
-      })
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(APP_CACHE).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || Response.error()))
     );
     return;
   }

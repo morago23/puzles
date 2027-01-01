@@ -5,6 +5,7 @@ const DB_VERSION = 1;
 const STORE_PHOTOS = 'custom_photos';
 const RECORDS_KEY = 'puzlearte_records';
 const PREFS_KEY = 'puzlearte_prefs';
+const SAVED_GAME_KEY = 'puzlearte_saved_game';
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -83,7 +84,8 @@ export function saveRecord(puzzleId, diffKey, seconds) {
   const records = getRecords();
   const prev = records[puzzleId] || {};
   const best = prev[diffKey];
-  if (!best || seconds < best) {
+  const isNewBest = typeof best !== 'number' || seconds < best;
+  if (isNewBest) {
     prev[diffKey] = seconds;
   }
   prev.solved = true;
@@ -93,6 +95,36 @@ export function saveRecord(puzzleId, diffKey, seconds) {
     localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
   } catch {
     // Ignorar si localStorage está lleno
+  }
+  return { isNewBest, bestTime: prev[diffKey] };
+}
+
+export function getSavedGame() {
+  try {
+    const raw = localStorage.getItem(SAVED_GAME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.puzzleId || !parsed.engineState) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveGameState(gameData) {
+  try {
+    localStorage.setItem(SAVED_GAME_KEY, JSON.stringify(gameData));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearSavedGame() {
+  try {
+    localStorage.removeItem(SAVED_GAME_KEY);
+  } catch {
+    // Ignorar
   }
 }
 

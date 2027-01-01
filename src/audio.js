@@ -1,9 +1,25 @@
 // Sonidos táctiles suaves generados con Web Audio API (sin archivos externos)
 
+function readSoundPref() {
+  try {
+    return localStorage.getItem('puzlearte_sound') !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function writeSoundPref(enabled) {
+  try {
+    localStorage.setItem('puzlearte_sound', enabled ? 'on' : 'off');
+  } catch {
+    // Ignorar si el almacenamiento está bloqueado
+  }
+}
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
-    this.enabled = localStorage.getItem('puzlearte_sound') !== 'off';
+    this.enabled = readSoundPref();
   }
 
   _ensureCtx() {
@@ -21,7 +37,7 @@ class SoundEngine {
 
   setEnabled(val) {
     this.enabled = Boolean(val);
-    localStorage.setItem('puzlearte_sound', this.enabled ? 'on' : 'off');
+    writeSoundPref(this.enabled);
   }
 
   toggle() {

@@ -98,6 +98,14 @@ button, input {
 .btn-ghost:hover {
   background: rgba(35, 32, 27, 0.06);
 }
+.btn-danger {
+  background: #C44334;
+  color: #FFFDF8;
+  box-shadow: 0 6px 18px rgba(196, 67, 52, 0.28);
+}
+.btn-danger:hover {
+  background: #A93527;
+}
 .btn-sm {
   padding: 9px 15px;
   font-size: 14px;
@@ -125,6 +133,12 @@ button, input {
   transition: transform 0.14s ease, background 0.15s ease;
 }
 .icon-pill:active { transform: scale(0.94); }
+.icon-pill-sm {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+  font-weight: 700;
+}
 
 /* ========== VISTA 1: GALERÍA ========== */
 .view-gallery {
@@ -190,6 +204,63 @@ button, input {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* Resume Banner */
+.resume-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 18px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #FFF9F0 0%, #FFFDF8 100%);
+  border: 1.5px solid rgba(217, 107, 56, 0.34);
+  box-shadow: var(--shadow-sm);
+}
+.resume-banner[hidden] {
+  display: none;
+}
+.resume-thumb {
+  width: 64px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--bg-warm);
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+.resume-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.resume-eyebrow {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary-dark);
+}
+.resume-text strong {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.resume-text span:last-child {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.resume-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 /* Drop Banner */
@@ -266,6 +337,34 @@ button, input {
 }
 .search-box input::placeholder {
   color: var(--ink-muted);
+}
+.search-box input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search-clear {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(35, 32, 27, 0.10);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.search-clear:hover {
+  background: rgba(35, 32, 27, 0.18);
+  color: var(--ink);
+}
+.search-clear[hidden] {
+  display: none;
 }
 
 /* Category Tabs */
@@ -366,11 +465,28 @@ button, input {
 .puzzle-card:hover .card-thumb img {
   transform: scale(1.04);
 }
-.card-solved-badge {
+.card-thumb.is-broken::after {
+  content: "Sin vista previa offline";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--bg-warm);
+}
+.card-thumb.is-broken img {
+  opacity: 0;
+}
+.card-solved-badge,
+.card-progress-badge {
   position: absolute;
   top: 10px;
   left: 10px;
-  background: rgba(61, 139, 110, 0.94);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -380,6 +496,12 @@ button, input {
   align-items: center;
   gap: 4px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+}
+.card-solved-badge {
+  background: rgba(61, 139, 110, 0.94);
+}
+.card-progress-badge {
+  background: rgba(217, 107, 56, 0.95);
 }
 .card-delete-btn {
   position: absolute;
@@ -650,6 +772,22 @@ button, input {
   font-weight: 600;
 }
 .diff-btn.active span { color: var(--primary-dark); opacity: 0.85; }
+.diff-best {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--sage);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.diff-btn.active .diff-best {
+  color: var(--primary-dark);
+}
+.setup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 
 .toggle-list {
   display: flex;
@@ -1111,9 +1249,52 @@ button, input {
   letter-spacing: -0.02em;
 }
 .victory-sub {
-  margin: 6px 0 22px;
+  margin: 6px 0 16px;
   color: var(--ink-soft);
   font-size: 15px;
+}
+.victory-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 16px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: var(--sage-soft);
+  color: var(--sage);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.victory-best.is-record {
+  background: rgba(228, 169, 60, 0.20);
+  color: #9A6708;
+}
+.victory-best[hidden] {
+  display: none;
+}
+
+/* Confirm Modal */
+.confirm-card {
+  max-width: 400px;
+  padding: 26px 24px 22px;
+  text-align: center;
+}
+.confirm-card h3 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  font-weight: 800;
+}
+.confirm-card p {
+  margin: 0 0 20px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.confirm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
 }
 .victory-stats {
   display: grid;
@@ -1265,11 +1446,23 @@ button, input {
   .card-tag {
     font-size: 11px;
   }
-  .card-solved-badge {
+  .card-solved-badge,
+  .card-progress-badge {
     top: 7px;
     left: 7px;
     font-size: 10.5px;
     padding: 3px 8px;
+  }
+  .resume-banner {
+    flex-wrap: wrap;
+    padding: 12px 13px;
+    gap: 10px;
+  }
+  .resume-actions {
+    width: 100%;
+  }
+  .resume-actions .btn {
+    flex: 1;
   }
   .card-delete-btn {
     top: 7px;

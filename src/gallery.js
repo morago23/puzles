@@ -1,4 +1,4 @@
-// Batería de fotografías reales (Unsplash vía Picsum Photos, Dog CEO y RandomFox, CORS habilitado)
+// Batería de 240 fotografías reales de Unsplash (vía Picsum Photos, CORS habilitado)
 // Cada foto está clasificada por categoría con título descriptivo en español.
 import { PHOTOS } from './photos.js';
 

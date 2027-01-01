@@ -72,13 +72,14 @@ export class PuzzleEngine {
 
     this.dragging = null; // { pointerId, cluster, offsetX, offsetY, startX, startY, moved, startRot }
     this.rafId = null;
+    this.resizeTimer = null;
     this.isComplete = false;
     this.nextZ = 10;
 
     this._onPointerDown = this._handlePointerDown.bind(this);
     this._onPointerMove = this._handlePointerMove.bind(this);
     this._onPointerUp = this._handlePointerUp.bind(this);
-    this._onResize = this.resize.bind(this);
+    this._onResize = this._scheduleResize.bind(this);
 
     canvas.addEventListener('pointerdown', this._onPointerDown);
     window.addEventListener('pointermove', this._onPointerMove);
@@ -89,6 +90,7 @@ export class PuzzleEngine {
 
   destroy() {
     if (this.rafId) cancelAnimationFrame(this.rafId);
+    if (this.resizeTimer) clearTimeout(this.resizeTimer);
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     window.removeEventListener('pointermove', this._onPointerMove);
     window.removeEventListener('pointerup', this._onPointerUp);
@@ -96,7 +98,7 @@ export class PuzzleEngine {
     window.removeEventListener('resize', this._onResize);
   }
 
-  load({ image, cols, rows, guideOpacity = 0.16, allowRotation = false }) {
+  load({ image, cols, rows, guideOpacity = 0.16, allowRotation = false, savedState = null }) {
     this.image = image;
     this.cols = cols;
     this.rows = rows;
@@ -106,23 +108,66 @@ export class PuzzleEngine {
     this.isComplete = false;
     this.particles = [];
     this.dragging = null;
+    this.nextZ = 10;
 
     this._computeBoardLayout();
-    this._generatePieces();
+    if (
+      savedState &&
+      savedState.cols === cols &&
+      savedState.rows === rows &&
+      Array.isArray(savedState.pieces) &&
+      savedState.pieces.length === cols * rows
+    ) {
+      this._restorePieces(savedState);
+    } else {
+      this._generatePieces();
+    }
     this._renderAllSprites();
     this._notifyTray();
     this._notifyProgress();
     this._requestDraw();
   }
 
+  hasProgress() {
+    return this.pieces.some((p) => !p.inTray || p.locked);
+  }
+
+  exportState() {
+    if (!this.image || this.isComplete || this.pieces.length === 0) return null;
+    const { x: bx, y: by, pw, ph } = this.board;
+    return {
+      cols: this.cols,
+      rows: this.rows,
+      guideOpacity: this.guideOpacity,
+      allowRotation: this.allowRotation,
+      edgesOnlyTray: this.edgesOnlyTray,
+      nextZ: this.nextZ,
+      pieces: this.pieces.map((p) => ({
+        id: p.id,
+        row: p.row,
+        col: p.col,
+        edges: p.edges,
+        inTray: p.inTray,
+        locked: p.locked,
+        relX: pw > 0 ? Number(((p.x - bx) / pw).toFixed(4)) : 0,
+        relY: ph > 0 ? Number(((p.y - by) / ph).toFixed(4)) : 0,
+        z: p.z,
+        rotation: p.rotation,
+        groupId: p.groupId,
+      })),
+    };
+  }
+
   setGuideOpacity(val) {
     this.guideOpacity = val;
     this._requestDraw();
+    this._notifyStateChange();
   }
 
   setEdgesOnlyTray(val) {
     this.edgesOnlyTray = Boolean(val);
     this._notifyTray();
+    this._notifyStateChange();
   }
 
   _computeBoardLayout() {
@@ -159,8 +204,22 @@ export class PuzzleEngine {
     this.board = { x: bx, y: by, w: bw, h: bh, pw, ph, tab };
   }
 
+  _scheduleResize() {
+    if (!this.image || this.pieces.length === 0) return;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    if (this.resizeTimer) clearTimeout(this.resizeTimer);
+    this.resizeTimer = setTimeout(() => {
+      this.resizeTimer = null;
+      this.resize();
+    }, 120);
+  }
+
   resize() {
     if (!this.image || this.pieces.length === 0) return;
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
     const oldBoard = { ...this.board };
     this._computeBoardLayout();
 
@@ -174,13 +233,56 @@ export class PuzzleEngine {
         const relY = (p.y - oldBoard.y) / oldBoard.ph;
         p.x = this.board.x + relX * this.board.pw;
         p.y = this.board.y + relY * this.board.ph;
-        this._clampPieceToView(p);
       }
     }
+    this._clampAllLooseClusters();
 
     this._renderAllSprites();
     this._notifyTray();
     this._requestDraw();
+  }
+
+  _restorePieces(savedState) {
+    const { cols, rows } = this;
+    this.edgesOnlyTray = Boolean(savedState.edgesOnlyTray);
+    this.nextZ = Math.max(10, Number(savedState.nextZ) || 10);
+
+    this.pieces = savedState.pieces.map((sp) => {
+      const r = sp.row;
+      const c = sp.col;
+      const isEdge = r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
+      const locked = Boolean(sp.locked);
+      const inTray = locked ? false : Boolean(sp.inTray);
+      const rotation = this.allowRotation && !locked ? (Number(sp.rotation) || 0) % 4 : 0;
+      let x = 0;
+      let y = 0;
+      if (locked) {
+        x = this.board.x + c * this.board.pw;
+        y = this.board.y + r * this.board.ph;
+      } else if (!inTray) {
+        x = this.board.x + (Number(sp.relX) || 0) * this.board.pw;
+        y = this.board.y + (Number(sp.relY) || 0) * this.board.ph;
+      }
+      return {
+        id: sp.id,
+        row: r,
+        col: c,
+        edges: sp.edges,
+        isEdge,
+        inTray,
+        locked,
+        x,
+        y,
+        z: Number(sp.z) || 1,
+        rotation,
+        groupId: sp.groupId ?? sp.id,
+        sprite: null,
+        thumbCanvas: null,
+        pad: 0,
+      };
+    });
+
+    this._clampAllLooseClusters();
   }
 
   _generatePieces() {
@@ -354,21 +456,37 @@ export class PuzzleEngine {
 
     if (!deferTrayRender) {
       this._notifyTray();
+      this._notifyStateChange();
     }
     this._requestDraw();
   }
 
   shuffleLoose() {
-    const loose = this.pieces.filter((p) => !p.locked && !p.inTray);
-    // Si hay piezas sueltas en el tablero, recolocarlas alrededor sin encimar demasiado;
-    // y mezclar el orden de la bandeja.
-    loose.forEach((p, i) => {
-      const side = i % 2 === 0 ? -1 : 1;
-      const spreadX = side < 0 ? 18 + Math.random() * Math.max(40, this.board.x - 10) : Math.min(this.viewW - this.board.pw - 18, this.board.x + this.board.w + Math.random() * 40);
-      p.x = spreadX;
-      p.y = 20 + Math.random() * Math.max(40, this.viewH - this.board.ph - 40);
-      this._clampPieceToView(p);
-    });
+    // Separar posibles grupos o mover cada grupo junto; mover por grupo mantiene uniones
+    const seenGroups = new Set();
+    let groupIdx = 0;
+    for (const p of this.pieces) {
+      if (p.locked || p.inTray || seenGroups.has(p.groupId)) continue;
+      seenGroups.add(p.groupId);
+      const cluster = this._getCluster(p.groupId);
+      const anchor = cluster[0];
+      const side = groupIdx++ % 2 === 0 ? -1 : 1;
+      const targetX =
+        side < 0
+          ? 18 + Math.random() * Math.max(40, this.board.x - 10)
+          : Math.min(
+              this.viewW - this.board.pw - 18,
+              this.board.x + this.board.w + Math.random() * 40
+            );
+      const targetY = 20 + Math.random() * Math.max(40, this.viewH - this.board.ph - 40);
+      const dx = targetX - anchor.x;
+      const dy = targetY - anchor.y;
+      cluster.forEach((m) => {
+        m.x += dx;
+        m.y += dy;
+      });
+      this._clampClusterToView(cluster);
+    }
 
     const tray = this.pieces.filter((p) => p.inTray);
     for (let i = tray.length - 1; i > 0; i--) {
@@ -379,17 +497,45 @@ export class PuzzleEngine {
     }
     sound.playRotate();
     this._notifyTray();
+    this._notifyStateChange();
     this._requestDraw();
   }
 
   _clampPieceToView(p) {
+    this._clampClusterToView([p]);
+  }
+
+  _clampClusterToView(cluster) {
+    if (!cluster || cluster.length === 0) return;
     const margin = 10;
     const minX = -this.board.pw * 0.25 + margin;
     const maxX = this.viewW - this.board.pw * 0.75 - margin;
     const minY = -this.board.ph * 0.25 + margin;
     const maxY = this.viewH - this.board.ph * 0.75 - margin;
-    p.x = Math.max(minX, Math.min(maxX, p.x));
-    p.y = Math.max(minY, Math.min(maxY, p.y));
+
+    let shiftX = 0;
+    let shiftY = 0;
+    for (const p of cluster) {
+      if (p.x + shiftX < minX) shiftX = minX - p.x;
+      if (p.x + shiftX > maxX) shiftX = maxX - p.x;
+      if (p.y + shiftY < minY) shiftY = minY - p.y;
+      if (p.y + shiftY > maxY) shiftY = maxY - p.y;
+    }
+    if (shiftX !== 0 || shiftY !== 0) {
+      for (const p of cluster) {
+        p.x += shiftX;
+        p.y += shiftY;
+      }
+    }
+  }
+
+  _clampAllLooseClusters() {
+    const seen = new Set();
+    for (const p of this.pieces) {
+      if (p.inTray || p.locked || seen.has(p.groupId)) continue;
+      seen.add(p.groupId);
+      this._clampClusterToView(this._getCluster(p.groupId));
+    }
   }
 
   _getCluster(groupId) {
@@ -516,6 +662,7 @@ export class PuzzleEngine {
       if (!this.allowRotation) p.rotation = 0;
       sound.playPickup();
       this._notifyTray();
+      this._notifyStateChange();
       this._requestDraw();
       return;
     }
@@ -563,9 +710,12 @@ export class PuzzleEngine {
 
     // Asegurar que no queden perdidas fuera de pantalla
     if (!snapped) {
-      cluster.forEach((p) => this._clampPieceToView(p));
+      this._clampClusterToView(cluster);
     }
 
+    if (!this.isComplete) {
+      this._notifyStateChange();
+    }
     this._requestDraw();
   }
 
@@ -574,8 +724,11 @@ export class PuzzleEngine {
     const looseOthers = this.pieces.filter((p) => !p.inTray && !p.locked && !clusterIds.has(p.id));
 
     for (const a of cluster) {
+      // Solo unir piezas sueltas cuando ambas están en la orientación correcta (0°),
+      // evitando uniones desplazadas o grupos girados que ya no podrían rotarse.
+      if (a.rotation % 4 !== 0) continue;
       for (const b of looseOthers) {
-        if (a.rotation % 4 !== b.rotation % 4) continue;
+        if (b.rotation % 4 !== 0) continue;
         // Solo piezas adyacentes ortogonales
         const dc = a.col - b.col;
         const dr = a.row - b.row;
@@ -648,6 +801,12 @@ export class PuzzleEngine {
         locked: this.getLockedCount(),
         total: this.pieces.length,
       });
+    }
+  }
+
+  _notifyStateChange() {
+    if (this.cb.onStateChange && !this.isComplete) {
+      this.cb.onStateChange();
     }
   }
 
