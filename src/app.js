@@ -166,6 +166,9 @@ function readAndResizeImage(file) {
 function loadImageElement(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    if (/^https?:/i.test(src)) {
+      img.crossOrigin = 'anonymous';
+    }
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('Error al cargar la imagen'));
     img.src = src;
@@ -222,7 +225,11 @@ function renderGallery() {
   const q = state.searchQuery.trim().toLowerCase();
   const list = all.filter((p) => {
     const matchCat = state.category === 'all' || p.category === state.category;
-    const matchSearch = !q || p.title.toLowerCase().includes(q) || getCategoryLabel(p.category).toLowerCase().includes(q);
+    const matchSearch =
+      !q ||
+      p.title.toLowerCase().includes(q) ||
+      (p.author && p.author.toLowerCase().includes(q)) ||
+      getCategoryLabel(p.category).toLowerCase().includes(q);
     return matchCat && matchSearch;
   });
 
@@ -271,13 +278,13 @@ function renderGallery() {
 
     card.innerHTML = `
       <div class="card-thumb">
-        <img ${imgAttrs} alt="${item.title}" />
+        <img ${imgAttrs} alt="${item.title}" decoding="async" />
         ${solvedBadge}
         ${deleteBtn}
       </div>
       <div class="card-info">
         <h3 class="card-title">${item.title}</h3>
-        <span class="card-tag">${item.isCustom ? 'Mi foto' : getCategoryLabel(item.category)}</span>
+        <span class="card-tag">${item.isCustom ? 'Mi foto' : item.author || getCategoryLabel(item.category)}</span>
       </div>
     `;
 
