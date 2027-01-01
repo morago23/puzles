@@ -790,6 +790,23 @@ async function init() {
   );
   puzzleCanvas.addEventListener('dblclick', (e) => e.preventDefault());
 
+  // En iPadOS Safari, dblclick no detiene el zoom nativo por doble toque:
+  // bloqueamos touchend cuando dos toques ocurren en menos de 350 ms dentro del juego.
+  let lastTouchEnd = 0;
+  viewGame.addEventListener(
+    'touchend',
+    (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd < 350 && e.touches.length === 0) {
+        if (!e.target.closest('button, input, .tray-piece')) {
+          e.preventDefault();
+        }
+      }
+      lastTouchEnd = now;
+    },
+    { passive: false }
+  );
+
   // Controles de juego
   $('btn-back').addEventListener('click', goToGallery);
   btnPreview.addEventListener('click', () => {
