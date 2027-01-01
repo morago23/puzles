@@ -233,7 +233,7 @@ function renderGallery() {
     if (q) {
       empty.innerHTML = `
         <div style="font-size:38px">🔍</div>
-        <p>No encontramos ningún puzle que coincida con «${state.searchQuery}».</p>
+        <p>No encontramos ningún puzzle que coincida con «${state.searchQuery}».</p>
       `;
     } else {
       empty.innerHTML = `
@@ -457,7 +457,7 @@ async function startGame(puzzle, diffKey) {
     });
     startTimer();
   } catch {
-    showToast('Error al iniciar el puzle');
+    showToast('Error al iniciar el puzzle');
     goToGallery();
   }
 }
@@ -516,7 +516,7 @@ function renderTray({ items, totalRemaining, edgesOnly }) {
     const btn = document.createElement('div');
     btn.className = `tray-piece${p.isEdge ? ' is-edge' : ''}`;
     btn.setAttribute('role', 'button');
-    btn.setAttribute('aria-label', p.isEdge ? 'Pieza de borde' : 'Pieza de puzle');
+    btn.setAttribute('aria-label', p.isEdge ? 'Pieza de borde' : 'Pieza de puzzle');
     if (p.thumbCanvas) {
       btn.appendChild(p.thumbCanvas);
     }
@@ -593,7 +593,7 @@ function handleVictory() {
   $('victory-time').textContent = formatTime(state.timerSec);
   $('victory-diff').textContent = diff.label;
   $('victory-pieces').textContent = String(diff.cols * diff.rows);
-  $('victory-subtitle').textContent = `«${state.selectedPuzzle?.title || 'Puzle'}» terminado`;
+  $('victory-subtitle').textContent = `«${state.selectedPuzzle?.title || 'Puzzle'}» terminado`;
 
   const idx = DIFFICULTIES.findIndex((d) => d.key === diff.key);
   $('btn-victory-harder').hidden = idx === -1 || idx >= DIFFICULTIES.length - 1;

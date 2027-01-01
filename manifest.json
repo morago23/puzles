@@ -1,7 +1,7 @@
 {
-  "name": "PuzleArte — Puzles para iPad",
-  "short_name": "PuzleArte",
-  "description": "Crea y resuelve puzles con tus propias fotos o con nuestra galería ilustrada.",
+  "name": "PuzzleArte — Puzzles para iPad",
+  "short_name": "PuzzleArte",
+  "description": "Crea y resuelve puzzles con tus propias fotos o con nuestra galería ilustrada.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
