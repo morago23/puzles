@@ -1,4 +1,4 @@
-// 240 fotografías reales de Unsplash vía Picsum Photos, revisadas y clasificadas por categoría
+// 270+ fotografías reales (Unsplash vía Picsum, Dog CEO y RandomFox, CORS habilitado)
 export const PHOTOS = [
   {
     "id": "10",
@@ -1439,5 +1439,236 @@ export const PHOTOS = [
     "cat": "mar",
     "title": "Playa al atardecer dorado",
     "author": "Ry Van"
+  },
+  {
+    "id": "dog_retriever_golden",
+    "cat": "animales",
+    "title": "Golden retriever",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/retriever-golden/z6a_4500_200808.jpg"
+  },
+  {
+    "id": "dog_husky",
+    "cat": "animales",
+    "title": "Husky siberiano",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/husky/n02110185_11635.jpg"
+  },
+  {
+    "id": "dog_pembroke",
+    "cat": "animales",
+    "title": "Corgi sonriente",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/pembroke/n02113023_5006.jpg"
+  },
+  {
+    "id": "dog_beagle",
+    "cat": "animales",
+    "title": "Beagle curioso",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/beagle/n02088364_14779.jpg"
+  },
+  {
+    "id": "dog_pug",
+    "cat": "animales",
+    "title": "Carlino simpático",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/pug/n02110958_7801.jpg"
+  },
+  {
+    "id": "dog_shiba",
+    "cat": "animales",
+    "title": "Shiba inu",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/shiba/shiba-11.jpg"
+  },
+  {
+    "id": "dog_samoyed",
+    "cat": "animales",
+    "title": "Samoyedo blanco",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/samoyed/ollie_samoyed.jpg"
+  },
+  {
+    "id": "dog_labrador",
+    "cat": "animales",
+    "title": "Labrador retriever",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/labrador/fudji.jpg"
+  },
+  {
+    "id": "dog_dalmatian",
+    "cat": "animales",
+    "title": "Dálmata",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/dalmatian/cooper2.jpg"
+  },
+  {
+    "id": "dog_collie_border",
+    "cat": "animales",
+    "title": "Border collie",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/collie-border/jake.jpg"
+  },
+  {
+    "id": "dog_mountain_bernese",
+    "cat": "animales",
+    "title": "Boyero de Berna",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/mountain-bernese/n02107683_4515.jpg"
+  },
+  {
+    "id": "dog_dachshund",
+    "cat": "animales",
+    "title": "Perro salchicha",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/dachshund/dachshund-in-jacket.jpg"
+  },
+  {
+    "id": "dog_boxer",
+    "cat": "animales",
+    "title": "Bóxer",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/boxer/n02108089_2670.jpg"
+  },
+  {
+    "id": "dog_chihuahua",
+    "cat": "animales",
+    "title": "Chihuahua",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/chihuahua/n02085620_3485.jpg"
+  },
+  {
+    "id": "dog_pomeranian",
+    "cat": "animales",
+    "title": "Pomerania esponjoso",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/pomeranian/n02112018_6208.jpg"
+  },
+  {
+    "id": "dog_akita",
+    "cat": "animales",
+    "title": "Akita japonés",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/akita/japaneseakita.jpg"
+  },
+  {
+    "id": "fox_1",
+    "cat": "animales",
+    "title": "Zorro en libertad #1",
+    "author": "RandomFox",
+    "url": "https://randomfox.ca/images/106.jpg"
+  },
+  {
+    "id": "fox_2",
+    "cat": "animales",
+    "title": "Zorro en libertad #2",
+    "author": "RandomFox",
+    "url": "https://randomfox.ca/images/93.jpg"
+  },
+  {
+    "id": "fox_3",
+    "cat": "animales",
+    "title": "Zorro en libertad #3",
+    "author": "RandomFox",
+    "url": "https://randomfox.ca/images/66.jpg"
+  },
+  {
+    "id": "fox_5",
+    "cat": "animales",
+    "title": "Zorro en libertad #5",
+    "author": "RandomFox",
+    "url": "https://randomfox.ca/images/52.jpg"
+  },
+  {
+    "id": "fox_6",
+    "cat": "animales",
+    "title": "Zorro en libertad #6",
+    "author": "RandomFox",
+    "url": "https://randomfox.ca/images/23.jpg"
+  },
+  {
+    "id": "dog_spaniel_brittany",
+    "cat": "animales",
+    "title": "Spaniel bretón",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/spaniel-brittany/n02101388_4875.jpg"
+  },
+  {
+    "id": "dog_setter_irish",
+    "cat": "animales",
+    "title": "Setter irlandés",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/setter-irish/n02100877_378.jpg"
+  },
+  {
+    "id": "dog_sheepdog_shetland",
+    "cat": "animales",
+    "title": "Pastor de Shetland",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/sheepdog-shetland/n02105855_14126.jpg"
+  },
+  {
+    "id": "dog_pointer_german",
+    "cat": "animales",
+    "title": "Braco alemán",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/pointer-german/n02100236_3686.jpg"
+  },
+  {
+    "id": "dog_malamute",
+    "cat": "animales",
+    "title": "Malamute de Alaska",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/malamute/n02110063_10567.jpg"
+  },
+  {
+    "id": "dog_chow",
+    "cat": "animales",
+    "title": "Chow chow",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/chow/n02112137_8637.jpg"
+  },
+  {
+    "id": "dog_vizsla",
+    "cat": "animales",
+    "title": "Braco húngaro",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/vizsla/n02100583_4473.jpg"
+  },
+  {
+    "id": "dog_weimaraner",
+    "cat": "animales",
+    "title": "Braco de Weimar",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/weimaraner/n02092339_1856.jpg"
+  },
+  {
+    "id": "dog_papillon",
+    "cat": "animales",
+    "title": "Papillón",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/papillon/n02086910_2648.jpg"
+  },
+  {
+    "id": "dog_schnauzer_miniature",
+    "cat": "animales",
+    "title": "Schnauzer miniatura",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/schnauzer-miniature/n02097047_1527.jpg"
+  },
+  {
+    "id": "dog_terrier_yorkshire",
+    "cat": "animales",
+    "title": "Yorkshire terrier",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/terrier-yorkshire/n02094433_2609.jpg"
+  },
+  {
+    "id": "dog_poodle_toy",
+    "cat": "animales",
+    "title": "Caniche toy",
+    "author": "Dog CEO",
+    "url": "https://images.dog.ceo/breeds/poodle-toy/n02113624_720.jpg"
   }
 ];

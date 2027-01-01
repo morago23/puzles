@@ -1,5 +1,5 @@
-// Batería de 240 fotografías reales (Unsplash vía Picsum Photos, apaisadas 4:3, CORS habilitado)
-// Cada foto está revisada visualmente y clasificada por categoría con título descriptivo en español.
+// Batería de fotografías reales (Unsplash vía Picsum Photos, Dog CEO y RandomFox, CORS habilitado)
+// Cada foto está clasificada por categoría con título descriptivo en español.
 import { PHOTOS } from './photos.js';
 
 export const CATEGORIES = [
@@ -16,8 +16,8 @@ export const CATEGORIES = [
 const PHOTO_MAP = new Map();
 
 export const BUILTIN_PUZZLES = PHOTOS.map((p) => {
-  const id = `foto_${p.id}`;
-  PHOTO_MAP.set(id, p.id);
+  const id = p.url ? p.id : `foto_${p.id}`;
+  PHOTO_MAP.set(id, p);
   return {
     id,
     photoId: p.id,
@@ -28,15 +28,17 @@ export const BUILTIN_PUZZLES = PHOTOS.map((p) => {
 });
 
 export function renderBuiltinThumb(id) {
-  const photoId = PHOTO_MAP.get(id);
-  if (!photoId) return null;
-  return `https://picsum.photos/id/${photoId}/400/300`;
+  const p = PHOTO_MAP.get(id);
+  if (!p) return null;
+  if (p.url) return p.url;
+  return `https://picsum.photos/id/${p.id}/400/300`;
 }
 
 export function renderBuiltinImage(id) {
-  const photoId = PHOTO_MAP.get(id);
-  if (!photoId) return null;
-  return `https://picsum.photos/id/${photoId}/960/720`;
+  const p = PHOTO_MAP.get(id);
+  if (!p) return null;
+  if (p.url) return p.url;
+  return `https://picsum.photos/id/${p.id}/960/720`;
 }
 
 export function getCategoryLabel(catId) {
