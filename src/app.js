@@ -401,9 +401,18 @@ function drawSetupGridPreview() {
   }
 }
 
+function setImageSource(imgEl, src) {
+  if (/^https?:/i.test(src)) {
+    imgEl.crossOrigin = 'anonymous';
+  } else {
+    imgEl.removeAttribute('crossorigin');
+  }
+  imgEl.src = src;
+}
+
 function openSetup(puzzle) {
   state.selectedPuzzle = puzzle;
-  setupImg.src = puzzle.src;
+  setImageSource(setupImg, puzzle.src);
   setupTitle.textContent = puzzle.title;
   setupCatBadge.textContent = puzzle.isCustom ? 'Mi foto' : getCategoryLabel(puzzle.category);
 
@@ -440,7 +449,7 @@ async function startGame(puzzle, diffKey) {
 
   gameTitle.textContent = puzzle.title;
   gameDiffLabel.textContent = `${diff.label} · ${diff.cols}×${diff.rows}`;
-  previewImg.src = puzzle.src;
+  setImageSource(previewImg, puzzle.src);
   rotationHint.hidden = !state.allowRotation;
   btnGuide.classList.toggle('active', state.guideOpacity > 0);
 

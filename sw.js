@@ -1,5 +1,5 @@
-const APP_CACHE = 'puzzlearte-app-v2';
-const REMOTE_CACHE = 'puzzlearte-remote-v1';
+const APP_CACHE = 'puzzlearte-app-v3';
+const REMOTE_CACHE = 'puzzlearte-remote-v2';
 const MAX_REMOTE_ENTRIES = 120;
 
 const APP_SHELL = [
@@ -17,17 +17,6 @@ const APP_SHELL = [
   './src/photos.js',
   './src/puzzleEngine.js',
   './src/storage.js',
-  './assets/cuentos/aldea_bosque.jpg',
-  './assets/cuentos/barco_vapor.jpg',
-  './assets/cuentos/cachorro_pradera.jpg',
-  './assets/cuentos/castillo_fuegos.jpg',
-  './assets/cuentos/dragon_nubes.jpg',
-  './assets/cuentos/galeon_nubes.jpg',
-  './assets/cuentos/invernadero_magico.jpg',
-  './assets/cuentos/palacio_hielo.jpg',
-  './assets/cuentos/panaderia_cerezos.jpg',
-  './assets/cuentos/reino_submarino.jpg',
-  './assets/cuentos/tren_viaducto.jpg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -105,21 +94,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Fotos remotas (picsum.photos): caché bajo demanda para que las ya abiertas funcionen offline
+  // Fotos remotas (picsum.photos): caché bajo demanda para que las ya abiertas funcionen offline.
+  // Importante: no devolver respuestas opacas (no-cors) a peticiones CORS (canvas), porque el navegador
+  // las rechaza y falla al iniciar el puzzle.
   if (url.hostname === 'picsum.photos' || url.hostname.endsWith('.picsum.photos')) {
     event.respondWith(
       caches.open(REMOTE_CACHE).then(async (cache) => {
         const cached = await cache.match(request);
-        if (cached) return cached;
+        const canUseCached =
+          cached && (request.mode !== 'cors' || cached.type !== 'opaque');
+        if (canUseCached) return cached;
         try {
           const response = await fetch(request);
-          if (response.ok || response.type === 'opaque') {
+          if (response.ok && response.type === 'cors') {
             cache.put(request, response.clone());
             trimCache(REMOTE_CACHE, MAX_REMOTE_ENTRIES);
           }
           return response;
         } catch {
-          return cached || Response.error();
+          return canUseCached ? cached : Response.error();
         }
       })
     );
