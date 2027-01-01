@@ -5,6 +5,7 @@ import { PHOTOS } from './photos.js';
 export const CATEGORIES = [
   { id: 'all', label: 'Todas', emoji: '✨' },
   { id: 'custom', label: 'Mis fotos', emoji: '📷' },
+  { id: 'cuentos', label: 'Cuentos y fantasía', emoji: '🏰' },
   { id: 'naturaleza', label: 'Naturaleza', emoji: '🌲' },
   { id: 'mar', label: 'Mar y costa', emoji: '🌊' },
   { id: 'ciudades', label: 'Ciudades y viajes', emoji: '🏙️' },

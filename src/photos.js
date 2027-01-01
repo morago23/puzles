@@ -1,5 +1,47 @@
-// 270+ fotografías reales (Unsplash vía Picsum, Dog CEO y RandomFox, CORS habilitado)
+// 279 puzzles: 6 ilustraciones de cuentos y fantasía + 273 fotografías reales (CORS habilitado)
 export const PHOTOS = [
+  {
+    "id": "cuento_palacio_hielo",
+    "cat": "cuentos",
+    "title": "Palacio de hielo bajo auroras",
+    "author": "Ilustración original",
+    "url": "assets/cuentos/palacio_hielo.jpg"
+  },
+  {
+    "id": "cuento_barco_vapor",
+    "cat": "cuentos",
+    "title": "Ratoncito capitán del río",
+    "author": "Ilustración original",
+    "url": "assets/cuentos/barco_vapor.jpg"
+  },
+  {
+    "id": "cuento_cachorro_pradera",
+    "cat": "cuentos",
+    "title": "Cachorro y mariposas",
+    "author": "Ilustración original",
+    "url": "assets/cuentos/cachorro_pradera.jpg"
+  },
+  {
+    "id": "cuento_castillo_fuegos",
+    "cat": "cuentos",
+    "title": "Castillo con fuegos artificiales",
+    "author": "Ilustración original",
+    "url": "assets/cuentos/castillo_fuegos.jpg"
+  },
+  {
+    "id": "cuento_aldea_bosque",
+    "cat": "cuentos",
+    "title": "Aldea encantada de setas",
+    "author": "Ilustración original",
+    "url": "assets/cuentos/aldea_bosque.jpg"
+  },
+  {
+    "id": "cuento_dragon_nubes",
+    "cat": "cuentos",
+    "title": "Dragón sobre islas flotantes",
+    "author": "Ilustración original",
+    "url": "assets/cuentos/dragon_nubes.jpg"
+  },
   {
     "id": "10",
     "cat": "naturaleza",
