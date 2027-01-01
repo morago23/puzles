@@ -137,8 +137,9 @@ export class PuzzleEngine {
     if (!this.image) return;
 
     const imgAspect = this.image.naturalWidth / this.image.naturalHeight;
-    const padX = Math.max(24, this.viewW * 0.06);
-    const padY = Math.max(22, this.viewH * 0.07);
+    const isNarrow = this.viewW < 500;
+    const padX = isNarrow ? 12 : Math.max(24, this.viewW * 0.06);
+    const padY = isNarrow ? 14 : Math.max(22, this.viewH * 0.07);
     const maxW = this.viewW - padX * 2;
     const maxH = this.viewH - padY * 2;
 

@@ -1168,10 +1168,274 @@ button, input {
 .toast[hidden] { display: none; }
 
 @media (max-width: 640px) {
-  .drop-banner {
-    flex-wrap: wrap;
-    padding: 14px 16px;
+  .gallery-header {
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
+    gap: 10px;
+  }
+  .brand {
+    gap: 9px;
+    min-width: 0;
+  }
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .brand-title {
+    font-size: 19px;
+  }
+  .brand-sub {
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .header-actions {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .icon-pill {
+    width: 40px;
+    height: 40px;
   }
   .btn-add-photo span { display: none; }
-  .btn-add-photo { padding: 10px 12px; }
+  .btn-add-photo {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .gallery-main {
+    padding: 14px max(14px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    gap: 14px;
+  }
+
+  .drop-banner {
+    flex-wrap: wrap;
+    padding: 13px 14px;
+    gap: 12px;
+  }
+  .drop-banner-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+  .drop-banner-text strong {
+    font-size: 14.5px;
+  }
+  .drop-banner-text span {
+    font-size: 12.5px;
+  }
+  #btn-camera {
+    width: 100%;
+  }
+
+  .search-box {
+    max-width: none;
+    width: 100%;
+    padding: 9px 14px;
+  }
+  .search-box input {
+    /* Evita el zoom automático de Safari en iOS al enfocar */
+    font-size: 16px;
+  }
+
+  .cat-tab {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+
+  /* Cuadrícula de 2 columnas en móvil */
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+  .puzzle-card {
+    border-radius: 14px;
+  }
+  .card-info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 9px 10px 10px;
+  }
+  .card-title {
+    width: 100%;
+    font-size: 13.5px;
+  }
+  .card-tag {
+    font-size: 11px;
+  }
+  .card-solved-badge {
+    top: 7px;
+    left: 7px;
+    font-size: 10.5px;
+    padding: 3px 8px;
+  }
+  .card-delete-btn {
+    top: 7px;
+    right: 7px;
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+  }
+
+  /* Modales en móvil */
+  .modal-backdrop {
+    padding: 10px;
+  }
+  .setup-card {
+    padding: 16px;
+    border-radius: 20px;
+  }
+  .setup-layout {
+    gap: 16px;
+  }
+  .setup-meta {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .setup-meta h2 {
+    font-size: 18px;
+  }
+  .setup-controls {
+    gap: 14px;
+  }
+  .diff-btn {
+    padding: 10px 6px;
+  }
+  .toggle-row:not(.switch-row) {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .toggle-row.switch-row {
+    padding: 10px 12px;
+  }
+  .toggle-row .segmented {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .toggle-row .segmented button {
+    padding: 7px 6px;
+    text-align: center;
+  }
+
+  .victory-card {
+    padding: 26px 18px 20px;
+    border-radius: 20px;
+  }
+  .victory-trophy {
+    font-size: 46px;
+  }
+  .victory-card h2 {
+    font-size: 24px;
+  }
+  .v-stat strong {
+    font-size: 16px;
+  }
+
+  /* HUD de juego en 2 filas sin desbordamiento en iPhone */
+  .game-hud {
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  }
+  .hud-left {
+    order: 1;
+  }
+  .hud-center {
+    order: 2;
+    flex: 1;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .hud-stat {
+    padding: 6px 10px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .hud-right {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .hud-right .hud-btn {
+    flex: 1;
+    width: auto;
+    min-height: 36px;
+  }
+  .hud-right .hud-btn.icon-only {
+    flex: 0 0 38px;
+    width: 38px;
+  }
+
+  /* Vista previa flotante más proporcionada */
+  .preview-popover {
+    top: 10px;
+    right: 10px;
+    width: min(210px, 58vw);
+  }
+
+  /* Bandeja compacta para dar más espacio al tablero */
+  .piece-tray {
+    gap: 4px;
+    padding: 6px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .tray-scroll {
+    min-height: 76px;
+    gap: 8px;
+    padding: 4px 2px;
+  }
+  .tray-piece {
+    width: 68px;
+    height: 68px;
+    border-radius: 12px;
+  }
+}
+
+/* Ajuste para móvil en horizontal (pantalla baja) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .view-game.active {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 1fr 164px;
+    grid-template-areas:
+      "hud hud"
+      "stage tray";
+  }
+  .game-hud {
+    grid-area: hud;
+    flex-wrap: nowrap;
+    padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+  }
+  .hud-right {
+    width: auto;
+  }
+  .hud-right .hud-btn {
+    flex: 0 0 36px;
+    width: 36px;
+    min-height: 36px;
+  }
+  .game-stage { grid-area: stage; }
+  .piece-tray {
+    grid-area: tray;
+    border-top: none;
+    border-left: 1px solid var(--border);
+    padding: 8px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 8px;
+  }
+  .tray-scroll {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    height: 100%;
+    min-height: 0;
+  }
+  .tray-piece {
+    width: 64px;
+    height: 64px;
+  }
 }
