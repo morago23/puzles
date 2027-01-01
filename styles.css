@@ -1017,6 +1017,16 @@ button, input {
   touch-action: pan-x pan-y;
 }
 
+.tray-scroll.is-dragging-piece {
+  overflow: hidden !important;
+  touch-action: none !important;
+}
+.tray-piece.is-ghost {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.8);
+}
+
 .tray-piece {
   position: relative;
   flex-shrink: 0;

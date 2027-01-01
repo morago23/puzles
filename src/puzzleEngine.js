@@ -313,7 +313,7 @@ export class PuzzleEngine {
   }
 
   // Saca una pieza de la bandeja al tablero (por toque o arrastre)
-  spawnFromTray(pieceId, clientX = null, clientY = null, startDragPointerId = null) {
+  spawnFromTray(pieceId, clientX = null, clientY = null, startDragPointerId = null, deferTrayRender = false) {
     const p = this.pieces.find((item) => item.id === pieceId);
     if (!p || !p.inTray) return;
 
@@ -338,16 +338,22 @@ export class PuzzleEngine {
       this.dragging = {
         pointerId: startDragPointerId,
         cluster: [p],
+        anchor: p,
         offsetX: this.board.pw / 2,
         offsetY: this.board.ph / 2,
         startX: clientX || 0,
         startY: clientY || 0,
         moved: true, // ya viene arrastrada desde la bandeja
+        fromTray: true,
+        leftTray: false,
+        needsTrayRender: deferTrayRender,
         startRot: p.rotation,
       };
     }
 
-    this._notifyTray();
+    if (!deferTrayRender) {
+      this._notifyTray();
+    }
     this._requestDraw();
   }
 
@@ -475,8 +481,15 @@ export class PuzzleEngine {
       p.y += dy;
     }
 
-    const canReturn = this.dragging.moved && this.dragging.cluster.length === 1;
-    this._setTrayHover(canReturn && this._isPointInTray(e.clientX, e.clientY));
+    const inTrayNow = this._isPointInTray(e.clientX, e.clientY);
+    if (this.dragging.fromTray && !inTrayNow) {
+      this.dragging.leftTray = true;
+    }
+    const canReturn =
+      this.dragging.moved &&
+      this.dragging.cluster.length === 1 &&
+      (!this.dragging.fromTray || this.dragging.leftTray);
+    this._setTrayHover(canReturn && inTrayNow);
 
     this._requestDraw();
   }
@@ -484,9 +497,13 @@ export class PuzzleEngine {
   _handlePointerUp(e) {
     if (!this.dragging || e.pointerId !== this.dragging.pointerId) return;
 
-    const { cluster, moved } = this.dragging;
+    const { cluster, moved, fromTray, leftTray, needsTrayRender } = this.dragging;
     this.dragging = null;
-    const droppedInTray = moved && cluster.length === 1 && this._isPointInTray(e.clientX, e.clientY);
+    const droppedInTray =
+      moved &&
+      cluster.length === 1 &&
+      (!fromTray || leftTray) &&
+      this._isPointInTray(e.clientX, e.clientY);
     this._setTrayHover(false);
 
     // Devolver pieza suelta a la bandeja (derecha / abajo)
@@ -500,6 +517,10 @@ export class PuzzleEngine {
       this._notifyTray();
       this._requestDraw();
       return;
+    }
+
+    if (needsTrayRender) {
+      this._notifyTray();
     }
 
     // Toque corto -> rotar pieza si el modo rotación está activo

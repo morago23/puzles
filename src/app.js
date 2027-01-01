@@ -533,6 +533,7 @@ function renderTray({ items, totalRemaining, edgesOnly }) {
     }
 
     // Permitir tocar para sacar al centro o arrastrar hacia arriba/izquierda al tablero
+    // sin destruir el nodo DOM mientras el dedo sigue pulsando (evita cuelgues en Safari iPad).
     let startX = 0;
     let startY = 0;
     let spawned = false;
@@ -545,41 +546,51 @@ function renderTray({ items, totalRemaining, edgesOnly }) {
       spawned = false;
     };
 
+    const onTouchMove = (e) => {
+      if (spawned) {
+        e.preventDefault();
+      }
+    };
+
     const onMove = (e) => {
       if (activePid !== e.pointerId || spawned) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
       const dist = Math.hypot(dx, dy);
-      if (dist < 14) return;
+      if (dist < 10) return;
 
       // Si el usuario arrastra claramente hacia el área del canvas, sacar y enganchar al dedo
       const canvasRect = puzzleCanvas.getBoundingClientRect();
-      const towardBoard =
-        e.clientY < canvasRect.bottom + 24 &&
-        e.clientX < canvasRect.right + 24 &&
-        (Math.abs(dy) > Math.abs(dx) * 0.7 || e.clientX < canvasRect.right - 10);
+      const isLandscapeTray = window.innerWidth >= 900 && window.innerWidth > window.innerHeight;
+      const towardBoard = isLandscapeTray
+        ? dx < -6 && Math.abs(dx) >= Math.abs(dy) * 0.55
+        : dy < -6 && Math.abs(dy) >= Math.abs(dx) * 0.55;
 
-      if (towardBoard) {
+      if (towardBoard || e.clientX < canvasRect.right - 8 && e.clientY < canvasRect.bottom - 8) {
         spawned = true;
-        cleanup();
-        state.engine.spawnFromTray(p.id, e.clientX, e.clientY, e.pointerId);
+        btn.classList.add('is-ghost');
+        trayScroll.classList.add('is-dragging-piece');
+        state.engine.spawnFromTray(p.id, e.clientX, e.clientY, e.pointerId, true);
       }
     };
 
     const onUp = (e) => {
       if (activePid !== e.pointerId) return;
       const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
+      const wasSpawned = spawned;
       cleanup();
-      if (!spawned && moved < 10) {
+      if (!wasSpawned && moved < 10) {
         state.engine.spawnFromTray(p.id);
       }
     };
 
     const cleanup = () => {
       activePid = null;
+      trayScroll.classList.remove('is-dragging-piece');
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      btn.removeEventListener('touchmove', onTouchMove);
     };
 
     btn.addEventListener('pointerdown', (e) => {
@@ -587,6 +598,7 @@ function renderTray({ items, totalRemaining, edgesOnly }) {
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
+      btn.addEventListener('touchmove', onTouchMove, { passive: false });
     });
 
     trayScroll.appendChild(btn);
