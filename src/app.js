@@ -46,15 +46,19 @@ const ICON_SOUND_OFF = `
 
 const state = {
   category: 'all',
+  statusFilter: 'all', // 'all' | 'pending' | 'solved'
   searchQuery: '',
   customPhotos: [],
   selectedPuzzle: null, // { id, title, category, src, isCustom }
+  selectedAspect: 4 / 3,
   activeDiffKey: '4x4',
+  activeGrid: { cols: 4, rows: 4 },
   guideOpacity: 0.16,
   allowRotation: false,
   timerSec: 0,
   timerPaused: false,
   timerHandle: null,
+  gameLoadToken: 0,
   engine: null,
   confettiStop: null,
 };
@@ -67,6 +71,9 @@ const viewGame = $('view-game');
 const categoryTabs = $('category-tabs');
 const searchInput = $('search-input');
 const btnSearchClear = $('btn-search-clear');
+const statusFilterEl = $('status-filter');
+const galleryProgressEl = $('gallery-progress');
+const btnRandomPuzzle = $('btn-random-puzzle');
 const galleryGrid = $('gallery-grid');
 const fileInput = $('file-input');
 const cameraInput = $('camera-input');
@@ -102,6 +109,7 @@ const rotationHint = $('rotation-hint');
 const pieceTray = $('piece-tray');
 const trayScroll = $('tray-scroll');
 const trayCount = $('tray-count');
+const btnTrayReturn = $('btn-tray-return');
 const btnTrayEdgesClear = $('btn-tray-edges-clear');
 
 const modalVictory = $('modal-victory');
@@ -225,9 +233,14 @@ function persistCurrentGame() {
     !viewGame.classList.contains('active') ||
     !state.selectedPuzzle ||
     !state.engine ||
-    state.engine.isComplete ||
-    !state.engine.hasProgress()
+    state.engine.isComplete
   ) {
+    return;
+  }
+  if (!state.engine.hasProgress()) {
+    if (getSavedGame()?.puzzleId === state.selectedPuzzle.id) {
+      clearSavedGame();
+    }
     return;
   }
   const engineState = state.engine.exportState();
@@ -245,6 +258,39 @@ function persistCurrentGame() {
   });
 }
 
+function computeGridForAspect(diff, aspect) {
+  // Las fotos 4:3 (galería integrada) o cuadradas mantienen la rejilla clásica (3×3..8×8).
+  // En fotos verticales (p. ej. cámara de iPhone) o panorámicas, adaptamos filas/columnas
+  // para que las piezas salgan proporcionadas y cómodas de manipular.
+  if (!aspect || !Number.isFinite(aspect) || (aspect >= 0.85 && aspect <= 1.45)) {
+    return { cols: diff.cols, rows: diff.rows };
+  }
+  const targetN = diff.cols * diff.rows;
+  const minN = Math.max(8, Math.round(targetN * 0.8));
+  const maxN = Math.round(targetN * 1.2);
+  const maxDim = Math.max(12, Math.ceil(Math.sqrt(targetN * Math.max(aspect, 1 / aspect))) + 2);
+
+  let best = { cols: diff.cols, rows: diff.rows };
+  let bestScore = Infinity;
+
+  for (let c = 2; c <= maxDim; c++) {
+    for (let r = 2; r <= maxDim; r++) {
+      if (aspect < 1 && r <= c) continue;
+      if (aspect > 1 && c <= r) continue;
+      const n = c * r;
+      if (n < minN || n > maxN) continue;
+      const pieceAspect = (aspect * r) / c;
+      const score =
+        Math.abs(Math.log(pieceAspect)) * 1.0 + Math.abs(Math.log(n / targetN)) * 1.7;
+      if (score < bestScore) {
+        bestScore = score;
+        best = { cols: c, rows: r };
+      }
+    }
+  }
+  return best;
+}
+
 function renderResumeBanner() {
   if (!resumeBanner) return;
   const active = getValidSavedGame();
@@ -254,41 +300,66 @@ function renderResumeBanner() {
   }
   const { saved, item } = active;
   const diff = DIFFICULTIES.find((d) => d.key === saved.diffKey) || DIFFICULTIES[1];
+  const cols = Number(saved.engineState?.cols) || diff.cols;
+  const rows = Number(saved.engineState?.rows) || diff.rows;
   const thumbSrc = item.isCustom ? item.src : renderBuiltinThumb(item.id);
   setImageSource(resumeThumb, thumbSrc);
   resumeTitle.textContent = item.title;
   const locked = Number(saved.lockedCount) || 0;
-  const total = Number(saved.totalPieces) || diff.cols * diff.rows;
-  resumeMeta.textContent = `${diff.label} (${diff.cols}×${diff.rows}) · ${locked}/${total} colocadas · ${formatTime(saved.timerSec || 0)}`;
+  const total = Number(saved.totalPieces) || cols * rows;
+  resumeMeta.textContent = `${diff.label} (${cols}×${rows}) · ${locked}/${total} colocadas · ${formatTime(saved.timerSec || 0)}`;
   resumeBanner.hidden = false;
 }
 
-// Redimensionar foto subida para mantener buen rendimiento en iPad
+// Redimensionar foto subida con ObjectURL (menos RAM en iPad/iPhone) y fondo claro para PNGs
 function readAndResizeImage(file) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Formato de imagen no compatible'));
-      img.onload = () => {
+    const objectUrl = URL.createObjectURL(file);
+    const cleanup = () => URL.revokeObjectURL(objectUrl);
+    const img = new Image();
+
+    img.onerror = () => {
+      cleanup();
+      reject(new Error('Formato de imagen no compatible'));
+    };
+
+    img.onload = async () => {
+      try {
+        if (typeof img.decode === 'function') {
+          try {
+            await img.decode();
+          } catch {
+            // Continuar aunque decode() no aplique
+          }
+        }
         const maxSide = 1400;
         let w = img.naturalWidth;
         let h = img.naturalHeight;
+        if (!w || !h) {
+          throw new Error('Dimensiones de imagen no válidas');
+        }
         if (w > maxSide || h > maxSide) {
           const ratio = Math.min(maxSide / w, maxSide / h);
-          w = Math.round(w * ratio);
-          h = Math.round(h * ratio);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
         }
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const ctx = canvas.getContext('2d');
+        // Evitar fondos negros al convertir PNGs con transparencia a JPEG
+        ctx.fillStyle = '#FFFDF8';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
         resolve(canvas.toDataURL('image/jpeg', 0.88));
-      };
-      img.src = reader.result;
+      } catch (err) {
+        reject(err);
+      } finally {
+        cleanup();
+      }
     };
-    reader.readAsDataURL(file);
+
+    img.src = objectUrl;
   });
 }
 
@@ -357,12 +428,53 @@ function ensureThumbObserver() {
   return thumbObserver;
 }
 
+function updateGalleryStats(all, records) {
+  const solvedTotal = all.reduce((acc, p) => acc + (records[p.id]?.solved ? 1 : 0), 0);
+  if (galleryProgressEl) {
+    galleryProgressEl.textContent = `🏆 ${solvedTotal} / ${all.length} completados`;
+  }
+  if (statusFilterEl) {
+    const inCat =
+      state.category === 'all' ? all : all.filter((p) => p.category === state.category);
+    const catSolved = inCat.reduce((acc, p) => acc + (records[p.id]?.solved ? 1 : 0), 0);
+    const catPending = inCat.length - catSolved;
+    statusFilterEl.querySelectorAll('button').forEach((btn) => {
+      const s = btn.dataset.status;
+      btn.classList.toggle('active', s === state.statusFilter);
+      if (s === 'all') btn.textContent = `Todos (${inCat.length})`;
+      if (s === 'pending') btn.textContent = `Pendientes (${catPending})`;
+      if (s === 'solved') btn.textContent = `Hechos (${catSolved})`;
+    });
+  }
+}
+
+function openRandomPuzzle() {
+  const all = getAllPuzzles();
+  if (all.length === 0) return;
+  const records = getRecords();
+  const inCat =
+    state.category === 'all' ? all : all.filter((p) => p.category === state.category);
+  const catUnsolved = inCat.filter((p) => !records[p.id]?.solved);
+  const allUnsolved = all.filter((p) => !records[p.id]?.solved);
+
+  let pool = catUnsolved.length > 0 ? catUnsolved : allUnsolved.length > 0 ? allUnsolved : all;
+  if (pool.length > 1 && state.selectedPuzzle) {
+    pool = pool.filter((p) => p.id !== state.selectedPuzzle.id);
+  }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  if (pick) {
+    openSetup(resolvePuzzleWithSrc(pick));
+  }
+}
+
 function renderGallery() {
   renderResumeBanner();
   const all = getAllPuzzles();
   const records = getRecords();
   const savedInfo = getValidSavedGame();
   const savedPuzzleId = savedInfo?.saved.puzzleId || null;
+
+  updateGalleryStats(all, records);
 
   const rawQ = state.searchQuery.trim();
   const q = normalizeText(rawQ);
@@ -372,12 +484,17 @@ function renderGallery() {
 
   const list = all.filter((p) => {
     const matchCat = state.category === 'all' || p.category === state.category;
+    const isSolved = Boolean(records[p.id]?.solved);
+    const matchStatus =
+      state.statusFilter === 'all' ||
+      (state.statusFilter === 'solved' && isSolved) ||
+      (state.statusFilter === 'pending' && !isSolved);
     const matchSearch =
       !q ||
       normalizeText(p.title).includes(q) ||
       (p.author && normalizeText(p.author).includes(q)) ||
       normalizeText(getCategoryLabel(p.category)).includes(q);
-    return matchCat && matchSearch;
+    return matchCat && matchStatus && matchSearch;
   });
 
   galleryGrid.innerHTML = '';
@@ -394,6 +511,26 @@ function renderGallery() {
       empty.querySelector('#btn-empty-clear').addEventListener('click', () => {
         searchInput.value = '';
         state.searchQuery = '';
+        renderGallery();
+      });
+    } else if (state.statusFilter === 'solved') {
+      empty.innerHTML = `
+        <div style="font-size:38px">🧩</div>
+        <p>Todavía no has completado ningún puzzle en esta categoría.</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-empty-all">Ver todos</button>
+      `;
+      empty.querySelector('#btn-empty-all').addEventListener('click', () => {
+        state.statusFilter = 'all';
+        renderGallery();
+      });
+    } else if (state.statusFilter === 'pending') {
+      empty.innerHTML = `
+        <div style="font-size:38px">🎉</div>
+        <p>¡Genial! Ya has completado todos los puzzles de esta categoría.</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-empty-all">Ver completados</button>
+      `;
+      empty.querySelector('#btn-empty-all').addEventListener('click', () => {
+        state.statusFilter = 'all';
         renderGallery();
       });
     } else {
@@ -511,6 +648,7 @@ async function handleFiles(files) {
   if (imageFiles.length === 0) return;
 
   let lastAdded = null;
+  let storageFailed = false;
   for (const file of imageFiles) {
     try {
       const src = await readAndResizeImage(file);
@@ -524,7 +662,8 @@ async function handleFiles(files) {
         src,
         createdAt: Date.now(),
       };
-      await saveCustomPhoto(photo);
+      const persisted = await saveCustomPhoto(photo);
+      if (!persisted) storageFailed = true;
       state.customPhotos.unshift(photo);
       lastAdded = { ...photo, category: 'custom', isCustom: true };
     } catch {
@@ -536,7 +675,11 @@ async function handleFiles(files) {
   renderGallery();
 
   if (lastAdded) {
-    showToast(imageFiles.length > 1 ? `${imageFiles.length} fotos añadidas` : '¡Foto lista para jugar!');
+    if (storageFailed) {
+      showToast('Foto cargada solo en esta sesión (almacenamiento lleno)');
+    } else {
+      showToast(imageFiles.length > 1 ? `${imageFiles.length} fotos añadidas` : '¡Foto lista para jugar!');
+    }
     if (imageFiles.length === 1) {
       openSetup(lastAdded);
     }
@@ -549,6 +692,7 @@ function renderDifficultyButtons() {
   const puzzleRec = state.selectedPuzzle ? getRecords()[state.selectedPuzzle.id] : null;
 
   DIFFICULTIES.forEach((d) => {
+    const grid = computeGridForAspect(d, state.selectedAspect);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `diff-btn${state.activeDiffKey === d.key ? ' active' : ''}`;
@@ -557,7 +701,7 @@ function renderDifficultyButtons() {
       typeof bestSec === 'number'
         ? `<em class="diff-best">🏆 ${formatTime(bestSec)}</em>`
         : '';
-    btn.innerHTML = `<strong>${d.label}</strong><span>${d.cols}×${d.rows} · ${d.cols * d.rows} pzs</span>${bestHtml}`;
+    btn.innerHTML = `<strong>${d.label}</strong><span>${grid.cols}×${grid.rows} · ${grid.cols * grid.rows} pzs</span>${bestHtml}`;
     btn.addEventListener('click', () => {
       state.activeDiffKey = d.key;
       savePrefs({ diffKey: d.key });
@@ -570,6 +714,7 @@ function renderDifficultyButtons() {
 
 function drawSetupGridPreview() {
   const diff = DIFFICULTIES.find((d) => d.key === state.activeDiffKey) || DIFFICULTIES[1];
+  const { cols, rows } = computeGridForAspect(diff, state.selectedAspect);
   const rect = setupGridCanvas.parentElement.getBoundingClientRect();
   const w = Math.max(200, Math.round(rect.width));
   const h = Math.max(150, Math.round(rect.height));
@@ -579,28 +724,45 @@ function drawSetupGridPreview() {
   ctx.scale(2, 2);
   ctx.clearRect(0, 0, w, h);
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+  // Calcular el área exacta de la imagen con object-fit: contain para alinear la rejilla 1:1
+  const aspect =
+    setupImg.naturalWidth > 0 && setupImg.naturalHeight > 0
+      ? setupImg.naturalWidth / setupImg.naturalHeight
+      : state.selectedAspect || 4 / 3;
+  let drawW = w;
+  let drawH = drawW / aspect;
+  if (drawH > h) {
+    drawH = h;
+    drawW = drawH * aspect;
+  }
+  const ox = (w - drawW) / 2;
+  const oy = (h - drawH) / 2;
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.80)';
   ctx.lineWidth = 1.6;
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
   ctx.shadowBlur = 3;
 
-  for (let c = 1; c < diff.cols; c++) {
-    const x = (w / diff.cols) * c;
+  for (let c = 1; c < cols; c++) {
+    const x = ox + (drawW / cols) * c;
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, h);
+    ctx.moveTo(x, oy);
+    ctx.lineTo(x, oy + drawH);
     ctx.stroke();
   }
-  for (let r = 1; r < diff.rows; r++) {
-    const y = (h / diff.rows) * r;
+  for (let r = 1; r < rows; r++) {
+    const y = oy + (drawH / rows) * r;
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
+    ctx.moveTo(ox, y);
+    ctx.lineTo(ox + drawW, y);
     ctx.stroke();
   }
 }
 
 function setImageSource(imgEl, src) {
+  if (!imgEl || !src) return;
+  if (imgEl.dataset.resolvedSrc === src) return;
+  imgEl.dataset.resolvedSrc = src;
   if (/^https?:/i.test(src)) {
     imgEl.crossOrigin = 'anonymous';
   } else {
@@ -611,6 +773,14 @@ function setImageSource(imgEl, src) {
 
 function openSetup(puzzle) {
   state.selectedPuzzle = puzzle;
+  const alreadyLoadedSame =
+    setupImg.dataset.resolvedSrc === puzzle.src &&
+    setupImg.complete &&
+    setupImg.naturalWidth > 0 &&
+    setupImg.naturalHeight > 0;
+  state.selectedAspect = alreadyLoadedSame
+    ? setupImg.naturalWidth / setupImg.naturalHeight
+    : 4 / 3;
   setImageSource(setupImg, puzzle.src);
   setupTitle.textContent = puzzle.title;
   setupCatBadge.textContent = puzzle.isCustom ? 'Mi foto' : getCategoryLabel(puzzle.category);
@@ -621,9 +791,11 @@ function openSetup(puzzle) {
   if (btnResumeSetup) {
     if (matchingSave) {
       const diff = DIFFICULTIES.find((d) => d.key === matchingSave.diffKey) || DIFFICULTIES[1];
+      const cols = Number(matchingSave.engineState?.cols) || diff.cols;
+      const rows = Number(matchingSave.engineState?.rows) || diff.rows;
       const locked = Number(matchingSave.lockedCount) || 0;
-      const total = Number(matchingSave.totalPieces) || diff.cols * diff.rows;
-      btnResumeSetup.textContent = `Continuar partida (${diff.cols}×${diff.rows} · ${locked}/${total})`;
+      const total = Number(matchingSave.totalPieces) || cols * rows;
+      btnResumeSetup.textContent = `Continuar partida (${cols}×${rows} · ${locked}/${total})`;
       btnResumeSetup.hidden = false;
       btnStartPuzzle.textContent = 'Empezar de nuevo';
       btnStartPuzzle.className = 'btn btn-secondary btn-lg btn-block';
@@ -649,8 +821,16 @@ function closeSetup() {
   modalSetup.hidden = true;
 }
 
+function updateTrayReturnBtn() {
+  if (!btnTrayReturn) return;
+  const looseSingles = state.engine ? state.engine.getLooseSingleCount() : 0;
+  btnTrayReturn.hidden = looseSingles === 0;
+  btnTrayReturn.textContent = looseSingles > 0 ? `Recoger (${looseSingles})` : 'Recoger';
+}
+
 // ===== Juego =====
 async function startGame(puzzle, diffKey, savedGame = null) {
+  const loadToken = ++state.gameLoadToken;
   const effectiveDiffKey = savedGame?.diffKey || diffKey;
   const diff = DIFFICULTIES.find((d) => d.key === effectiveDiffKey) || DIFFICULTIES[1];
   state.selectedPuzzle = puzzle;
@@ -675,7 +855,9 @@ async function startGame(puzzle, diffKey, savedGame = null) {
   viewGame.classList.add('active');
 
   gameTitle.textContent = puzzle.title;
-  gameDiffLabel.textContent = `${diff.label} · ${diff.cols}×${diff.rows}`;
+  const initialCols = Number(savedGame?.engineState?.cols) || diff.cols;
+  const initialRows = Number(savedGame?.engineState?.rows) || diff.rows;
+  gameDiffLabel.textContent = `${diff.label} · ${initialCols}×${initialRows}`;
   setImageSource(previewImg, puzzle.src);
   rotationHint.hidden = !state.allowRotation;
   btnGuide.classList.toggle('active', state.guideOpacity > 0);
@@ -686,9 +868,16 @@ async function startGame(puzzle, diffKey, savedGame = null) {
       onTrayHover: (hover) => pieceTray.classList.toggle('is-drop-target', hover),
       onProgress: ({ locked, total }) => {
         gameProgress.textContent = `${locked} / ${total}`;
+        updateTrayReturnBtn();
       },
-      onTrayChange: (data) => renderTray(data),
-      onStateChange: () => persistCurrentGame(),
+      onTrayChange: (data) => {
+        renderTray(data);
+        updateTrayReturnBtn();
+      },
+      onStateChange: () => {
+        updateTrayReturnBtn();
+        persistCurrentGame();
+      },
       onComplete: () => handleVictory(),
     });
   }
@@ -698,6 +887,7 @@ async function startGame(puzzle, diffKey, savedGame = null) {
   try {
     img = await loadImageElement(puzzle.src);
   } catch (err) {
+    if (loadToken !== state.gameLoadToken) return;
     console.error('Error al cargar imagen del puzzle:', err);
     showToast(
       navigator.onLine === false
@@ -708,18 +898,35 @@ async function startGame(puzzle, diffKey, savedGame = null) {
     return;
   }
 
+  // Cancelar si el usuario volvió a la galería o abrió otro puzzle mientras cargaba la foto
+  if (loadToken !== state.gameLoadToken || !viewGame.classList.contains('active')) {
+    return;
+  }
+
   try {
     if (!savedGame) {
       clearSavedGame();
     }
+    const aspect =
+      img.naturalWidth > 0 && img.naturalHeight > 0
+        ? img.naturalWidth / img.naturalHeight
+        : 4 / 3;
+    const grid =
+      savedGame?.engineState?.cols && savedGame?.engineState?.rows
+        ? { cols: savedGame.engineState.cols, rows: savedGame.engineState.rows }
+        : computeGridForAspect(diff, aspect);
+    state.activeGrid = grid;
+    gameDiffLabel.textContent = `${diff.label} · ${grid.cols}×${grid.rows}`;
+
     state.engine.load({
       image: img,
-      cols: diff.cols,
-      rows: diff.rows,
+      cols: grid.cols,
+      rows: grid.rows,
       guideOpacity: state.guideOpacity,
       allowRotation: state.allowRotation,
       savedState: savedGame?.engineState || null,
     });
+    updateTrayReturnBtn();
     startTimer(savedGame ? savedGame.timerSec : 0);
   } catch (err) {
     console.error('Error al iniciar el motor del puzzle:', err);
@@ -766,6 +973,7 @@ async function handleBackToGallery() {
 }
 
 function goToGallery() {
+  state.gameLoadToken++;
   stopTimer();
   stopConfetti();
   modalVictory.hidden = true;
@@ -859,11 +1067,10 @@ function renderTray({ items, totalRemaining, edgesOnly }) {
       if (dist < 12) return;
 
       // Si el usuario arrastra claramente hacia el área del canvas, sacar y enganchar al dedo
-      // (umbral angular más estricto para no sacar piezas al desplazar la bandeja con el pulgar)
+      // (detección dinámica de la posición real de la bandeja respecto al tablero)
       const canvasRect = puzzleCanvas.getBoundingClientRect();
-      const isLandscapeTray =
-        window.innerWidth > window.innerHeight &&
-        (window.innerWidth >= 900 || window.innerHeight <= 500);
+      const trayRect = pieceTray.getBoundingClientRect();
+      const isLandscapeTray = trayRect.left >= canvasRect.right - 24;
       const towardBoard = isLandscapeTray
         ? dx < -10 && Math.abs(dx) >= Math.abs(dy) * 0.85
         : dy < -10 && Math.abs(dy) >= Math.abs(dx) * 0.85;
@@ -886,7 +1093,7 @@ function renderTray({ items, totalRemaining, edgesOnly }) {
       const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
       const wasSpawned = spawned;
       cleanup();
-      if (!wasSpawned && moved < 10) {
+      if (e.type !== 'pointercancel' && !wasSpawned && moved < 10) {
         state.engine.spawnFromTray(p.id);
       }
     };
@@ -922,17 +1129,20 @@ function handleVictory() {
     recordResult = saveRecord(state.selectedPuzzle.id, diff.key, state.timerSec);
   }
 
+  const gridCols = state.activeGrid?.cols || diff.cols;
+  const gridRows = state.activeGrid?.rows || diff.rows;
+
   $('victory-time').textContent = formatTime(state.timerSec);
   $('victory-diff').textContent = diff.label;
-  $('victory-pieces').textContent = String(diff.cols * diff.rows);
+  $('victory-pieces').textContent = String(gridCols * gridRows);
   $('victory-subtitle').textContent = `«${state.selectedPuzzle?.title || 'Puzzle'}» terminado`;
 
   if (victoryBest && recordResult) {
     if (recordResult.isNewBest) {
-      victoryBest.textContent = `🏆 ¡Nuevo récord en ${diff.cols}×${diff.rows}!`;
+      victoryBest.textContent = `🏆 ¡Nuevo récord en ${gridCols}×${gridRows}!`;
       victoryBest.classList.add('is-record');
     } else {
-      victoryBest.textContent = `🏆 Mejor tiempo en ${diff.cols}×${diff.rows}: ${formatTime(recordResult.bestTime)}`;
+      victoryBest.textContent = `🏆 Mejor tiempo en ${gridCols}×${gridRows}: ${formatTime(recordResult.bestTime)}`;
       victoryBest.classList.remove('is-record');
     }
     victoryBest.hidden = false;
@@ -1015,19 +1225,52 @@ async function init() {
   renderCategories();
   renderGallery();
 
+  let searchDebounce = null;
   if (searchInput) {
     searchInput.addEventListener('input', () => {
       state.searchQuery = searchInput.value;
-      renderGallery();
+      if (btnSearchClear) {
+        btnSearchClear.hidden = state.searchQuery.length === 0;
+      }
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => {
+        renderGallery();
+      }, 120);
     });
   }
   if (btnSearchClear) {
     btnSearchClear.addEventListener('click', () => {
+      clearTimeout(searchDebounce);
       searchInput.value = '';
       state.searchQuery = '';
       renderGallery();
     });
   }
+  if (statusFilterEl) {
+    statusFilterEl.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.statusFilter = btn.dataset.status || 'all';
+        renderGallery();
+      });
+    });
+  }
+  btnRandomPuzzle?.addEventListener('click', openRandomPuzzle);
+
+  // Actualizar rejilla y conteos reales al cargar la imagen en el modal de dificultad
+  setupImg.addEventListener('load', () => {
+    if (setupImg.naturalWidth > 0 && setupImg.naturalHeight > 0) {
+      state.selectedAspect = setupImg.naturalWidth / setupImg.naturalHeight;
+      if (!modalSetup.hidden) {
+        renderDifficultyButtons();
+        drawSetupGridPreview();
+      }
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (!modalSetup.hidden) {
+      drawSetupGridPreview();
+    }
+  });
 
   // Banner de continuar partida guardada
   $('btn-resume-play')?.addEventListener('click', resumeSavedGame);
@@ -1221,13 +1464,24 @@ async function init() {
     state.engine.setEdgesOnlyTray(next);
     btnEdges.classList.toggle('active', next);
   });
+  btnTrayReturn?.addEventListener('click', () => {
+    if (!state.engine) return;
+    const count = state.engine.returnLooseSinglesToTray();
+    if (count > 0) {
+      showToast(
+        count === 1
+          ? '1 pieza devuelta a la bandeja'
+          : `${count} piezas devueltas a la bandeja`
+      );
+    }
+  });
   btnTrayEdgesClear.addEventListener('click', () => {
     state.engine?.setEdgesOnlyTray(false);
     btnEdges.classList.remove('active');
   });
   $('btn-shuffle').addEventListener('click', () => {
     state.engine?.shuffleLoose();
-    showToast('Piezas mezcladas');
+    showToast('Piezas ordenadas');
   });
 
   // Botones de victoria

@@ -38,6 +38,20 @@ function traceEdge(ctx, x1, y1, x2, y2, type, tabRatio = 0.22) {
   ctx.lineTo(x2, y2);
 }
 
+function traceRoundedRect(ctx, x, y, w, h, r) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
 function buildPiecePath(ctx, ox, oy, pw, ph, edges, tabSize) {
   const ratio = Math.min(0.26, tabSize / Math.min(pw, ph) * 1.15);
   ctx.beginPath();
@@ -219,6 +233,11 @@ export class PuzzleEngine {
     if (!this.image || this.pieces.length === 0) return;
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
+
+    if (this.dragging) {
+      this.dragging = null;
+      this._setTrayHover(false);
+    }
 
     const oldBoard = { ...this.board };
     this._computeBoardLayout();
@@ -430,6 +449,46 @@ export class PuzzleEngine {
     return this.pieces.filter((p) => p.locked).length;
   }
 
+  getLooseSingleCount() {
+    const counts = new Map();
+    for (const p of this.pieces) {
+      if (p.inTray || p.locked) continue;
+      counts.set(p.groupId, (counts.get(p.groupId) || 0) + 1);
+    }
+    let singles = 0;
+    for (const c of counts.values()) {
+      if (c === 1) singles++;
+    }
+    return singles;
+  }
+
+  returnLooseSinglesToTray() {
+    const counts = new Map();
+    for (const p of this.pieces) {
+      if (p.inTray || p.locked) continue;
+      counts.set(p.groupId, (counts.get(p.groupId) || 0) + 1);
+    }
+    let returned = 0;
+    for (const p of this.pieces) {
+      if (p.inTray || p.locked) continue;
+      if (counts.get(p.groupId) === 1) {
+        p.inTray = true;
+        p.groupId = p.id;
+        if (!this.allowRotation) p.rotation = 0;
+        returned++;
+      }
+    }
+    if (returned > 0) {
+      this.dragging = null;
+      this._setTrayHover(false);
+      sound.playPickup();
+      this._notifyTray();
+      this._notifyStateChange();
+      this._requestDraw();
+    }
+    return returned;
+  }
+
   // Saca una pieza de la bandeja al tablero (por toque o arrastre)
   spawnFromTray(pieceId, clientX = null, clientY = null, startDragPointerId = null, deferTrayRender = false) {
     const p = this.pieces.find((item) => item.id === pieceId);
@@ -452,7 +511,7 @@ export class PuzzleEngine {
     this._clampPieceToView(p);
     sound.playPickup();
 
-    if (startDragPointerId !== null) {
+    if (startDragPointerId !== null && !this.dragging) {
       this.dragging = {
         pointerId: startDragPointerId,
         cluster: [p],
@@ -477,30 +536,89 @@ export class PuzzleEngine {
   }
 
   shuffleLoose() {
-    // Separar posibles grupos o mover cada grupo junto; mover por grupo mantiene uniones
+    // Recoger grupos sueltos (manteniendo uniones ya hechas) y ordenarlos limpiamente
+    // alrededor del perímetro del tablero en vez de amontonarlos al azar.
     const seenGroups = new Set();
-    let groupIdx = 0;
+    const clusters = [];
     for (const p of this.pieces) {
       if (p.locked || p.inTray || seenGroups.has(p.groupId)) continue;
       seenGroups.add(p.groupId);
-      const cluster = this._getCluster(p.groupId);
-      const anchor = cluster[0];
-      const side = groupIdx++ % 2 === 0 ? -1 : 1;
-      const targetX =
-        side < 0
-          ? 18 + Math.random() * Math.max(40, this.board.x - 10)
-          : Math.min(
-              this.viewW - this.board.pw - 18,
-              this.board.x + this.board.w + Math.random() * 40
-            );
-      const targetY = 20 + Math.random() * Math.max(40, this.viewH - this.board.ph - 40);
-      const dx = targetX - anchor.x;
-      const dy = targetY - anchor.y;
-      cluster.forEach((m) => {
-        m.x += dx;
-        m.y += dy;
+      clusters.push(this._getCluster(p.groupId));
+    }
+
+    // Ordenar colocando primero bloques pequeños y luego grandes para mejor distribución
+    clusters.sort((a, b) => a.length - b.length);
+
+    if (clusters.length > 0) {
+      const { x: bx, y: by, w: bw, h: bh, pw, ph } = this.board;
+      const pad = 14;
+      const stepX = Math.max(42, pw * 0.92);
+      const stepY = Math.max(42, ph * 0.92);
+      const slots = [];
+
+      // Columnas limpias a izquierda y derecha del tablero
+      const leftX = Math.max(pad, Math.min(bx - pw - 10, (bx - pw) / 2));
+      const rightX = Math.min(
+        this.viewW - pw - pad,
+        Math.max(bx + bw + 10, bx + bw + (this.viewW - (bx + bw) - pw) / 2)
+      );
+      const rowCount = Math.max(1, Math.floor((this.viewH - pad * 2 - ph) / stepY) + 1);
+      const ySpacing =
+        rowCount > 1 ? (this.viewH - pad * 2 - ph) / (rowCount - 1) : 0;
+
+      for (let i = 0; i < rowCount; i++) {
+        const y = pad + i * ySpacing;
+        slots.push({ x: leftX, y });
+        slots.push({ x: rightX, y });
+      }
+
+      // Si sobra margen arriba o abajo (p. ej. fotos panorámicas o móvil vertical), añadir filas
+      if (by > ph * 0.65 || this.viewH - (by + bh) > ph * 0.65) {
+        const colCount = Math.max(1, Math.floor((this.viewW - pad * 2 - pw) / stepX) + 1);
+        const xSpacing =
+          colCount > 1 ? (this.viewW - pad * 2 - pw) / (colCount - 1) : 0;
+        const topY = Math.max(pad, (by - ph) / 2);
+        const botY = Math.min(
+          this.viewH - ph - pad,
+          by + bh + Math.max(8, (this.viewH - (by + bh) - ph) / 2)
+        );
+        for (let i = 0; i < colCount; i++) {
+          const x = pad + i * xSpacing;
+          if (by > ph * 0.65) slots.push({ x, y: topY });
+          if (this.viewH - (by + bh) > ph * 0.65) slots.push({ x, y: botY });
+        }
+      }
+
+      clusters.forEach((cluster, idx) => {
+        const slot = slots[idx % slots.length];
+        const layer = Math.floor(idx / slots.length);
+        const jitter = layer * 10;
+
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const m of cluster) {
+          if (m.x < minX) minX = m.x;
+          if (m.y < minY) minY = m.y;
+          if (m.x + pw > maxX) maxX = m.x + pw;
+          if (m.y + ph > maxY) maxY = m.y + ph;
+        }
+        const curCenterX = (minX + maxX) / 2;
+        const curCenterY = (minY + maxY) / 2;
+        const targetCenterX = slot.x + pw / 2 + (slot.x < this.viewW / 2 ? jitter : -jitter);
+        const targetCenterY = slot.y + ph / 2 + jitter * 0.5;
+        const dx = targetCenterX - curCenterX;
+        const dy = targetCenterY - curCenterY;
+        const z = ++this.nextZ;
+
+        cluster.forEach((m) => {
+          m.x += dx;
+          m.y += dy;
+          m.z = z;
+        });
+        this._clampClusterToView(cluster);
       });
-      this._clampClusterToView(cluster);
     }
 
     const tray = this.pieces.filter((p) => p.inTray);
@@ -566,8 +684,11 @@ export class PuzzleEngine {
     for (const p of loose) {
       const cx = p.x + this.board.pw / 2;
       const cy = p.y + this.board.ph / 2;
-      // Comprobación rápida rectangular (con margen generoso para los dedos en iPad)
-      if (Math.abs(px - cx) <= this.board.pw * 0.56 && Math.abs(py - cy) <= this.board.ph * 0.56) {
+      const isRotated90 = p.rotation % 2 === 1;
+      const halfW = (isRotated90 ? this.board.ph : this.board.pw) * 0.56;
+      const halfH = (isRotated90 ? this.board.pw : this.board.ph) * 0.56;
+      // Comprobación rápida rectangular teniendo en cuenta la rotación (con margen para dedos en iPad)
+      if (Math.abs(px - cx) <= halfW && Math.abs(py - cy) <= halfH) {
         return p;
       }
     }
@@ -706,37 +827,21 @@ export class PuzzleEngine {
 
     // Comprobar si alguna pieza del grupo encaja en el tablero
     const snapDist = Math.max(18, Math.min(this.board.pw, this.board.ph) * 0.34);
-    let snapped = false;
+    let activeCluster = cluster;
+    let snappedToBoard = this._trySnapClusterToBoard(activeCluster, snapDist);
 
-    for (const p of cluster) {
-      if (p.rotation % 4 !== 0) continue;
-      const targetX = this.board.x + p.col * this.board.pw;
-      const targetY = this.board.y + p.row * this.board.ph;
-      if (Math.hypot(p.x - targetX, p.y - targetY) <= snapDist) {
-        // Encajar todo el grupo en el tablero
-        cluster.forEach((m) => {
-          m.x = this.board.x + m.col * this.board.pw;
-          m.y = this.board.y + m.row * this.board.ph;
-          m.locked = true;
-          m.z = 1;
-          this._spawnSparkles(m.x + this.board.pw / 2, m.y + this.board.ph / 2, 7);
-        });
-        sound.playSnap(true);
-        snapped = true;
-        this._notifyProgress();
-        this._checkVictory();
-        break;
+    // Si no encajó en el tablero, comprobar encaje con todos los vecinos sueltos posibles
+    if (!snappedToBoard) {
+      const mergeRes = this._tryClusterMerge(activeCluster, snapDist);
+      activeCluster = mergeRes.cluster;
+      if (mergeRes.merged) {
+        snappedToBoard = this._trySnapClusterToBoard(activeCluster, snapDist);
       }
     }
 
-    // Si no encajó en el tablero, comprobar encaje con piezas vecinas sueltas
-    if (!snapped) {
-      snapped = this._tryClusterMerge(cluster, snapDist);
-    }
-
     // Asegurar que no queden perdidas fuera de pantalla
-    if (!snapped) {
-      this._clampClusterToView(cluster);
+    if (!snappedToBoard) {
+      this._clampClusterToView(activeCluster);
     }
 
     if (!this.isComplete) {
@@ -745,44 +850,96 @@ export class PuzzleEngine {
     this._requestDraw();
   }
 
-  _tryClusterMerge(cluster, snapDist) {
-    const clusterIds = new Set(cluster.map((p) => p.id));
-    const looseOthers = this.pieces.filter((p) => !p.inTray && !p.locked && !clusterIds.has(p.id));
-
-    for (const a of cluster) {
-      // Solo unir piezas sueltas cuando ambas están en la orientación correcta (0°),
-      // evitando uniones desplazadas o grupos girados que ya no podrían rotarse.
-      if (a.rotation % 4 !== 0) continue;
-      for (const b of looseOthers) {
-        if (b.rotation % 4 !== 0) continue;
-        // Solo piezas adyacentes ortogonales
-        const dc = a.col - b.col;
-        const dr = a.row - b.row;
-        if (Math.abs(dc) + Math.abs(dr) !== 1) continue;
-
-        const expectedX = b.x + dc * this.board.pw;
-        const expectedY = b.y + dr * this.board.ph;
-        if (Math.hypot(a.x - expectedX, a.y - expectedY) <= snapDist) {
-          const shiftX = expectedX - a.x;
-          const shiftY = expectedY - a.y;
-          const targetGroup = b.groupId;
-          cluster.forEach((m) => {
-            m.x += shiftX;
-            m.y += shiftY;
-            m.groupId = targetGroup;
-            m.z = b.z;
-          });
-          this._spawnSparkles(
-            (a.x + b.x + this.board.pw) / 2,
-            (a.y + b.y + this.board.ph) / 2,
-            5
-          );
-          sound.playSnap(false);
-          return true;
-        }
+  _trySnapClusterToBoard(cluster, snapDist) {
+    for (const p of cluster) {
+      if (p.rotation % 4 !== 0) continue;
+      const targetX = this.board.x + p.col * this.board.pw;
+      const targetY = this.board.y + p.row * this.board.ph;
+      if (Math.hypot(p.x - targetX, p.y - targetY) <= snapDist) {
+        cluster.forEach((m) => {
+          m.x = this.board.x + m.col * this.board.pw;
+          m.y = this.board.y + m.row * this.board.ph;
+          m.locked = true;
+          m.z = 1;
+          this._spawnSparkles(m.x + this.board.pw / 2, m.y + this.board.ph / 2, 7);
+        });
+        sound.playSnap(true);
+        this._notifyProgress();
+        this._checkVictory();
+        return true;
       }
     }
     return false;
+  }
+
+  _tryClusterMerge(initialCluster, snapDist) {
+    let currentCluster = [...initialCluster];
+    let didMerge = false;
+    let keepChecking = true;
+
+    while (keepChecking) {
+      keepChecking = false;
+      const clusterIds = new Set(currentCluster.map((p) => p.id));
+      const looseOthers = this.pieces.filter((p) => !p.inTray && !p.locked && !clusterIds.has(p.id));
+
+      outer: for (const a of currentCluster) {
+        // Solo unir piezas sueltas cuando ambas están en la orientación correcta (0°),
+        // evitando uniones desplazadas o grupos girados que ya no podrían rotarse.
+        if (a.rotation % 4 !== 0) continue;
+        for (const b of looseOthers) {
+          if (b.rotation % 4 !== 0) continue;
+          const dc = a.col - b.col;
+          const dr = a.row - b.row;
+          if (Math.abs(dc) + Math.abs(dr) !== 1) continue;
+
+          const expectedX = b.x + dc * this.board.pw;
+          const expectedY = b.y + dr * this.board.ph;
+          if (Math.hypot(a.x - expectedX, a.y - expectedY) <= snapDist) {
+            const otherCluster = this._getCluster(b.groupId);
+            const targetGroup = b.groupId;
+            const newZ = ++this.nextZ;
+
+            if (!didMerge) {
+              // Primer encaje: desplazamos el grupo soltado para alinear con el vecino
+              const shiftX = expectedX - a.x;
+              const shiftY = expectedY - a.y;
+              currentCluster.forEach((m) => {
+                m.x += shiftX;
+                m.y += shiftY;
+              });
+            } else {
+              // Encajes adicionales (pieza entre dos bloques): alineamos el otro bloque al grupo actual
+              const shiftX = a.x - expectedX;
+              const shiftY = a.y - expectedY;
+              otherCluster.forEach((m) => {
+                m.x += shiftX;
+                m.y += shiftY;
+              });
+            }
+
+            currentCluster = [...currentCluster, ...otherCluster];
+            currentCluster.forEach((m) => {
+              m.groupId = targetGroup;
+              m.z = newZ;
+            });
+
+            this._spawnSparkles(
+              (a.x + b.x + this.board.pw) / 2,
+              (a.y + b.y + this.board.ph) / 2,
+              5
+            );
+            didMerge = true;
+            keepChecking = true;
+            break outer;
+          }
+        }
+      }
+    }
+
+    if (didMerge) {
+      sound.playSnap(false);
+    }
+    return { merged: didMerge, cluster: currentCluster };
   }
 
   _spawnSparkles(x, y, count = 8) {
@@ -863,7 +1020,7 @@ export class PuzzleEngine {
       ctx.shadowOffsetY = 8;
       ctx.fillStyle = '#EFE6D5';
       ctx.beginPath();
-      ctx.roundRect(bx - 10, by - 10, bw + 20, bh + 20, 14);
+      traceRoundedRect(ctx, bx - 10, by - 10, bw + 20, bh + 20, 14);
       ctx.fill();
       ctx.restore();
 
@@ -915,6 +1072,8 @@ export class PuzzleEngine {
       ctx.drawImage(p.sprite, p.x - p.pad, p.y - p.pad, dw, dh);
     }
 
+    const useFastRestingShadow = loose.length > 16;
+
     for (const p of loose) {
       if (!p.sprite) continue;
       const isDragged = draggedSet.has(p.id);
@@ -933,6 +1092,11 @@ export class PuzzleEngine {
         ctx.shadowColor = 'rgba(28, 22, 16, 0.32)';
         ctx.shadowBlur = 18;
         ctx.shadowOffsetY = 10;
+      } else if (useFastRestingShadow) {
+        ctx.shadowColor = 'rgba(28, 22, 16, 0.16)';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 1;
+        ctx.shadowOffsetY = 3;
       } else {
         ctx.shadowColor = 'rgba(28, 22, 16, 0.22)';
         ctx.shadowBlur = 9;

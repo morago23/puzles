@@ -1,4 +1,4 @@
-const APP_CACHE = 'puzzlearte-app-v4';
+const APP_CACHE = 'puzzlearte-app-v5';
 const REMOTE_CACHE = 'puzzlearte-remote-v2';
 const MAX_REMOTE_ENTRIES = 120;
 
