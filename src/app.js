@@ -88,6 +88,7 @@ const btnPreview = $('btn-preview');
 const previewPopover = $('preview-popover');
 const previewImg = $('preview-img');
 const rotationHint = $('rotation-hint');
+const pieceTray = $('piece-tray');
 const trayScroll = $('tray-scroll');
 const trayCount = $('tray-count');
 const btnTrayEdgesClear = $('btn-tray-edges-clear');
@@ -438,6 +439,8 @@ async function startGame(puzzle, diffKey) {
 
   if (!state.engine) {
     state.engine = new PuzzleEngine(puzzleCanvas, {
+      trayEl: pieceTray,
+      onTrayHover: (hover) => pieceTray.classList.toggle('is-drop-target', hover),
       onProgress: ({ locked, total }) => {
         gameProgress.textContent = `${locked} / ${total}`;
       },
@@ -445,6 +448,7 @@ async function startGame(puzzle, diffKey) {
       onComplete: () => handleVictory(),
     });
   }
+  window.scrollTo(0, 0);
 
   try {
     const img = await loadImageElement(puzzle.src);
@@ -750,6 +754,22 @@ async function init() {
       startGame(state.selectedPuzzle, state.activeDiffKey);
     }
   });
+
+  // Evitar zoom accidental (pinch / doble toque) en Safari de iPad dentro del juego
+  const preventGesture = (e) => {
+    if (viewGame.classList.contains('active')) e.preventDefault();
+  };
+  document.addEventListener('gesturestart', preventGesture, { passive: false });
+  document.addEventListener('gesturechange', preventGesture, { passive: false });
+  document.addEventListener('gestureend', preventGesture, { passive: false });
+  viewGame.addEventListener(
+    'touchmove',
+    (e) => {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    },
+    { passive: false }
+  );
+  puzzleCanvas.addEventListener('dblclick', (e) => e.preventDefault());
 
   // Controles de juego
   $('btn-back').addEventListener('click', goToGallery);

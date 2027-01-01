@@ -53,7 +53,8 @@ export class PuzzleEngine {
   constructor(canvas, callbacks = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.cb = callbacks; // { onProgress, onComplete, onTrayChange }
+    this.cb = callbacks; // { onProgress, onComplete, onTrayChange, trayEl, onTrayHover }
+    this.isHoveringTray = false;
 
     this.image = null;
     this.cols = 4;
@@ -435,6 +436,25 @@ export class PuzzleEngine {
     this._requestDraw();
   }
 
+  _isPointInTray(clientX, clientY) {
+    const el = this.cb.trayEl;
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const pad = 10;
+    return (
+      clientX >= r.left - pad &&
+      clientX <= r.right + pad &&
+      clientY >= r.top - pad &&
+      clientY <= r.bottom + pad
+    );
+  }
+
+  _setTrayHover(val) {
+    if (this.isHoveringTray === val) return;
+    this.isHoveringTray = val;
+    if (this.cb.onTrayHover) this.cb.onTrayHover(val);
+  }
+
   _handlePointerMove(e) {
     if (!this.dragging || e.pointerId !== this.dragging.pointerId) return;
     e.preventDefault();
@@ -455,6 +475,9 @@ export class PuzzleEngine {
       p.y += dy;
     }
 
+    const canReturn = this.dragging.moved && this.dragging.cluster.length === 1;
+    this._setTrayHover(canReturn && this._isPointInTray(e.clientX, e.clientY));
+
     this._requestDraw();
   }
 
@@ -463,6 +486,21 @@ export class PuzzleEngine {
 
     const { cluster, moved } = this.dragging;
     this.dragging = null;
+    const droppedInTray = moved && cluster.length === 1 && this._isPointInTray(e.clientX, e.clientY);
+    this._setTrayHover(false);
+
+    // Devolver pieza suelta a la bandeja (derecha / abajo)
+    if (droppedInTray) {
+      const p = cluster[0];
+      p.inTray = true;
+      p.locked = false;
+      p.groupId = p.id;
+      if (!this.allowRotation) p.rotation = 0;
+      sound.playPickup();
+      this._notifyTray();
+      this._requestDraw();
+      return;
+    }
 
     // Toque corto -> rotar pieza si el modo rotación está activo
     if (!moved && this.allowRotation && cluster.length === 1) {
