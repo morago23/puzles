@@ -298,7 +298,16 @@ function loadImageElement(src) {
     if (/^https?:/i.test(src)) {
       img.crossOrigin = 'anonymous';
     }
-    img.onload = () => resolve(img);
+    img.onload = async () => {
+      if (typeof img.decode === 'function') {
+        try {
+          await img.decode();
+        } catch {
+          // Continuar si decode() no está soportado para este formato
+        }
+      }
+      resolve(img);
+    };
     img.onerror = () => reject(new Error('Error al cargar la imagen'));
     img.src = src;
   });
@@ -817,6 +826,8 @@ function renderTray({ items, totalRemaining, edgesOnly }) {
     btn.setAttribute('role', 'button');
     btn.setAttribute('aria-label', p.isEdge ? 'Pieza de borde' : 'Pieza de puzzle');
     if (p.thumbCanvas) {
+      const deg = state.engine?.allowRotation ? (p.rotation % 4) * 90 : 0;
+      p.thumbCanvas.style.transform = deg ? `rotate(${deg}deg)` : '';
       btn.appendChild(p.thumbCanvas);
     }
 
@@ -1154,19 +1165,32 @@ async function init() {
   );
   viewGame.addEventListener('dblclick', (e) => e.preventDefault());
 
-  // En iPadOS Safari, dblclick y touch-action no detienen del todo el zoom nativo por doble toque
-  // en la zona del tablero ni en la bandeja de piezas: bloqueamos el segundo touchend (< 350 ms)
-  // incluyendo las piezas de la bandeja (las piezas usan pointer events, no click).
+  // En iPadOS Safari, bloquear touchstart en el tablero evita por completo el zoom por doble toque
+  // (especialmente al tocar rápido varias veces para rotar una pieza) y los eventos pointercancel.
+  puzzleCanvas.addEventListener(
+    'touchstart',
+    (e) => {
+      if (viewGame.classList.contains('active')) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  // En el resto de la vista de juego (incluida la bandeja de piezas, que usa pointer events),
+  // bloqueamos el segundo touchend (< 400 ms) para impedir el zoom nativo por doble toque.
   let lastTouchEnd = 0;
   viewGame.addEventListener(
     'touchend',
     (e) => {
       const now = Date.now();
       const isControl = Boolean(e.target.closest('button, input'));
-      if (now - lastTouchEnd < 350 && e.touches.length === 0 && !isControl) {
+      if (now - lastTouchEnd < 400 && e.touches.length === 0 && !isControl) {
         e.preventDefault();
       }
-      lastTouchEnd = now;
+      if (!isControl) {
+        lastTouchEnd = now;
+      }
     },
     { passive: false }
   );

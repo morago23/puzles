@@ -315,7 +315,7 @@ export class PuzzleEngine {
           x: 0,
           y: 0,
           z: 0,
-          rotation: this.allowRotation ? Math.floor(Math.random() * 4) : 0,
+          rotation: this.allowRotation ? 1 + Math.floor(Math.random() * 3) : 0,
           groupId: id - 1,
           sprite: null,
           thumbCanvas: null,
@@ -357,12 +357,27 @@ export class PuzzleEngine {
       buildPiecePath(sctx, pad, pad, pw, ph, p.edges, tab);
       sctx.clip();
 
-      // Dibujar porción exacta de la imagen
-      const sx = (p.col * pw - pad) * scaleX;
-      const sy = (p.row * ph - pad) * scaleY;
-      const sw = spriteW * scaleX;
-      const sh = spriteH * scaleY;
-      sctx.drawImage(this.image, sx, sy, sw, sh, 0, 0, spriteW, spriteH);
+      // Dibujar porción exacta de la imagen recortando el rectángulo origen a los límites reales
+      // (evita artefactos/duplicados de drawImage en Safari/WebKit cuando sx/sy son negativos o se salen).
+      const rawSx = (p.col * pw - pad) * scaleX;
+      const rawSy = (p.row * ph - pad) * scaleY;
+      const rawSw = spriteW * scaleX;
+      const rawSh = spriteH * scaleY;
+
+      const srcX = Math.max(0, rawSx);
+      const srcY = Math.max(0, rawSy);
+      const srcRight = Math.min(imgW, rawSx + rawSw);
+      const srcBottom = Math.min(imgH, rawSy + rawSh);
+      const srcW = srcRight - srcX;
+      const srcH = srcBottom - srcY;
+
+      if (srcW > 0 && srcH > 0) {
+        const dstX = (srcX - rawSx) / scaleX;
+        const dstY = (srcY - rawSy) / scaleY;
+        const dstW = srcW / scaleX;
+        const dstH = srcH / scaleY;
+        sctx.drawImage(this.image, srcX, srcY, srcW, srcH, dstX, dstY, dstW, dstH);
+      }
 
       // Sutil bisel interno (luz arriba-izquierda)
       buildPiecePath(sctx, pad + 0.8, pad + 0.8, pw, ph, p.edges, tab);
@@ -644,14 +659,25 @@ export class PuzzleEngine {
   _handlePointerUp(e) {
     if (!this.dragging || e.pointerId !== this.dragging.pointerId) return;
 
+    const isCancelled = e.type === 'pointercancel';
     const { cluster, moved, fromTray, leftTray, needsTrayRender } = this.dragging;
     this.dragging = null;
+    this._setTrayHover(false);
+
+    if (isCancelled) {
+      if (needsTrayRender) {
+        this._notifyTray();
+      }
+      this._clampClusterToView(cluster);
+      this._requestDraw();
+      return;
+    }
+
     const droppedInTray =
       moved &&
       cluster.length === 1 &&
       (!fromTray || leftTray) &&
       this._isPointInTray(e.clientX, e.clientY);
-    this._setTrayHover(false);
 
     // Devolver pieza suelta a la bandeja (derecha / abajo)
     if (droppedInTray) {
